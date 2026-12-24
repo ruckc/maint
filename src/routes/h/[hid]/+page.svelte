@@ -1,0 +1,150 @@
+<script lang="ts">
+	import {
+		Button,
+		Card,
+		Cluster,
+		EmptyState,
+		Heading,
+		Input,
+		NumberInput,
+		Select,
+		Stack,
+		Stat,
+		Tag,
+		Text
+	} from '@ruckc/truss-ui';
+	import { ASSET_KINDS, kindLabel, money } from '#lib/kinds.ts';
+	import DueList from '#lib/components/DueList.svelte';
+
+	let { data, form } = $props();
+	type A = (typeof data.assets)[number];
+	const active = $derived(data.assets.filter((a) => !a.archived));
+	const ids = $derived(new Set(active.map((a) => a.id)));
+	const children = (id: string | null) =>
+		active.filter((a) =>
+			id === null ? !a.parent_id || !ids.has(a.parent_id) : a.parent_id === id
+		);
+	const attention = $derived(
+		data.due.filter((d) => d.state === 'overdue' || d.state === 'due-soon')
+	);
+	const dueByAsset = $derived(Map.groupBy(attention, (d) => d.asset_id));
+	let kind = $state<string>('appliance');
+	let parent = $state<string | null>(null);
+</script>
+
+{#snippet node(a: A, depth: number)}
+	<Card href="/a/{a.id}" padding="sm" style="margin-inline-start: {Math.min(depth, 4) * 20}px">
+		<Cluster justify="between" align="center">
+			<div>
+				<strong>{a.name}</strong>
+				<div class="muted">
+					{[kindLabel(a.kind), a.year, a.make, a.model].filter(Boolean).join(' · ')}
+				</div>
+			</div>
+			{#if dueByAsset.get(a.id)?.length}<Tag intent="warning">
+					{dueByAsset.get(a.id)?.length} due
+				</Tag>{/if}
+		</Cluster>
+	</Card>
+	{#each children(a.id) as c (c.id)}{@render node(c, depth + 1)}{/each}
+{/snippet}
+
+<Stack gap={6}>
+	<Cluster justify="between" align="center">
+		<Heading level={1} size="3xl">{data.household.name}</Heading>
+		<Cluster gap={2}>
+			{#if data.canEdit}
+				<form method="POST" action="?/sync">
+					<Button type="submit" variant="outlined" size="sm">Sync tasks</Button>
+				</form>
+			{/if}
+			<Button href="/h/{data.household.id}/settings" variant="outlined" size="sm">
+				Members and settings
+			</Button>
+		</Cluster>
+	</Cluster>
+	{#if form?.synced}
+		<Text class="muted">
+			Checked {form.synced.schedules} schedules{form.synced.failed
+				? `, ${form.synced.failed} could not be synced`
+				: ''}.
+		</Text>
+	{/if}
+
+	<Cluster gap={8}>
+		<Stat label="Things tracked" value={String(active.length)} />
+		<Stat label="Need attention" value={String(attention.length)} />
+		<Stat label="Spent, last 12 months" value={money(data.spendCents)} />
+	</Cluster>
+
+	{#if attention.length}
+		<section>
+			<Heading level={2} size="xl">Needs attention</Heading><DueList items={attention} />
+		</section>
+	{/if}
+
+	<section>
+		<Heading level={2} size="xl">Things</Heading>
+		{#if active.length}
+			<Stack gap={2}>
+				{#each children(null) as a (a.id)}{@render node(a, 0)}{/each}
+			</Stack>
+		{:else}
+			<EmptyState
+				title="Nothing here yet"
+				description="Add a home, a vehicle, a mower, a water heater: anything that needs upkeep. Things can be nested, such as a furnace inside a home."
+			/>
+		{/if}
+	</section>
+
+	{#if data.assets.some((a) => a.archived)}
+		<details>
+			<summary>Archived ({data.assets.filter((a) => a.archived).length})</summary>
+			<Stack gap={2}>
+				{#each data.assets.filter((a) => a.archived) as a (a.id)}
+					<Card href="/a/{a.id}" padding="sm">
+						<strong>{a.name}</strong>
+						<div class="muted">{kindLabel(a.kind)}</div>
+					</Card>
+				{/each}
+			</Stack>
+		</details>
+	{/if}
+
+	{#if data.canEdit}
+		<section>
+			<Heading level={2} size="xl">Add a thing</Heading>
+			<form method="POST" action="?/createAsset">
+				<Stack gap={3}>
+					<div class="row">
+						<Input
+							name="name"
+							label="Name"
+							placeholder="Honda CR-V"
+							required
+							maxlength={120}
+							error={form?.error}
+						/>
+						<Select name="kind" label="Type" options={[...ASSET_KINDS]} bind:value={kind} />
+						<Select
+							name="parent_id"
+							label="Inside (optional)"
+							placeholder="Top level"
+							options={[
+								{ value: '', label: 'Top level' },
+								...active.map((a) => ({ value: a.id, label: a.name }))
+							]}
+							bind:value={parent}
+						/>
+					</div>
+					<div class="row">
+						<Input name="make" label="Make" maxlength={80} />
+						<Input name="model" label="Model" maxlength={80} />
+						<NumberInput name="year" label="Year" min={1800} max={2100} allowEmpty />
+						<div class="fixed"><Button type="submit">Add</Button></div>
+					</div>
+				</Stack>
+			</form>
+		</section>
+	{/if}
+</Stack>

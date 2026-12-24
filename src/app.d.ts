@@ -1,0 +1,28 @@
+import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
+
+declare global {
+	namespace App {
+		interface Locals {
+			user: { id: string; email: string; name: string; picture: string | null } | null;
+		}
+	}
+}
+
+declare module 'cloudflare:workers' {
+	export function waitUntil(promise: Promise<unknown>): void;
+	export const env: {
+		DB: D1Database;
+		FILES: R2Bucket;
+		TASKS_URL: string;
+		GEMINI_MODEL: string;
+		/** Optional override of the Gemini API origin (a gateway, or the mock used by e2e tests). */
+		GEMINI_BASE_URL: string;
+		GOOGLE_CLIENT_ID?: string;
+		GOOGLE_CLIENT_SECRET?: string;
+		GEMINI_API_KEY?: string;
+		SESSION_SECRET?: string;
+		SYNC_SECRET?: string;
+	};
+}
+
+export {};

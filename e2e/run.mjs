@@ -1,0 +1,258 @@
+// End-to-end smoke test: starts mocks and `vite dev`, then drives the main flows in a real browser.
+// Run with `npm run test:e2e`. Uses local D1/R2 state under .wrangler/e2e, wiped on each run.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { startMock } from './mock.mjs';
+
+const APP = 5188,
+	MOCK = 5189;
+const base = `http://localhost:${APP}`;
+const shots = process.env.SHOTS_DIR;
+fs.rmSync('.wrangler/e2e', { recursive: true, force: true });
+const mock = await startMock(MOCK);
+const dev = spawn('npx', ['vite', 'dev', '--port', String(APP), '--strictPort'], {
+	env: {
+		...process.env,
+		E2E_STATE: '.wrangler/e2e',
+		TASKS_URL: `http://localhost:${MOCK}`,
+		GEMINI_BASE_URL: `http://localhost:${MOCK}`,
+		GEMINI_API_KEY: 'test',
+		SESSION_SECRET: 'e2e-session-secret-0123456789abcdef',
+		SYNC_SECRET: 'e2e-sync'
+	},
+	stdio: ['ignore', 'pipe', 'pipe'],
+	detached: true
+});
+let log = '';
+dev.stdout.on('data', (d) => (log += d));
+dev.stderr.on('data', (d) => (log += d));
+const browser = await chromium.launch();
+let failed = false;
+let page;
+try {
+	for (let i = 0; ; i++) {
+		if (
+			await fetch(base + '/oauth/client.json').then(
+				(r) => r.ok,
+				() => false
+			)
+		)
+			break;
+		if (i > 90) throw new Error('dev server did not start');
+		await new Promise((r) => setTimeout(r, 1000));
+	}
+	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+	page = await ctx.newPage();
+	const errors = [];
+	page.on('pageerror', (e) => errors.push(String(e)));
+	const shot = async (name) =>
+		shots && (await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true }));
+	const hydrated = () =>
+		page.waitForFunction(() => document.documentElement.dataset.hydrated === 'true');
+	const go = async (url) => {
+		await page.goto(url);
+		await hydrated();
+	};
+	// Forms post natively, so every submit is a full page load that must hydrate before the next interaction.
+	const post = async (button) => {
+		await Promise.all([page.waitForEvent('load'), button.click()]);
+		await hydrated();
+	};
+	const step = async (name, fn) => {
+		await fn();
+		console.log('ok', name);
+	};
+
+	await step('sign in and create a household', async () => {
+		await go(base + '/');
+		await page.getByRole('link', { name: /Google/ }).waitFor();
+		await page.goto(base + '/auth/dev?email=alex@example.com');
+		await page.getByLabel('New household').fill('Home');
+		await post(page.getByRole('button', { name: 'Create household' }));
+		await page.waitForURL(/\/h\//);
+		await hydrated();
+	});
+
+	await step('connect Ruck Tasks (CIMD OAuth)', async () => {
+		await go(base + '/settings');
+		await page.getByRole('link', { name: 'Connect Ruck Tasks' }).click();
+		await page.waitForURL(/\/settings/);
+		await page.getByText('Connected', { exact: true }).waitFor();
+		await page.goBack();
+		await go(base + '/');
+		await page.getByRole('link', { name: /Home/ }).first().click();
+		await page.waitForURL(/\/h\//);
+		await hydrated();
+	});
+
+	await step('add a vehicle', async () => {
+		await page.getByLabel('Name').fill('Honda CR-V');
+		await page.getByLabel('Make').fill('Honda');
+		await page.getByLabel('Model').fill('CR-V');
+		await post(page.getByRole('button', { name: 'Add', exact: true }));
+		await page.waitForURL(/\/a\//);
+		await page.getByRole('heading', { name: 'Honda CR-V' }).waitFor();
+	});
+	const assetUrl = page.url().split('?')[0];
+
+	await step('add an odometer and a reading', async () => {
+		await go(assetUrl + '?tab=metrics');
+		await page.getByLabel('Name').fill('Odometer');
+		await page.getByLabel('Unit').fill('mi');
+		await post(page.getByRole('button', { name: 'Add metric' }));
+		await page.getByLabel('New reading (mi)').fill('40000');
+		await post(page.getByRole('button', { name: 'Log reading' }));
+		await page.getByText('40,000 mi').first().waitFor();
+	});
+
+	await step('research proposes jobs; accepting one creates a schedule and a task', async () => {
+		await go(assetUrl + '?tab=schedules');
+		await post(page.getByRole('button', { name: 'Research maintenance schedule' }));
+		await page.getByText('Change engine oil and filter').waitFor();
+		assert.equal(mock.tasks.size, 0, 'nothing is created before approval');
+		await shot('proposals');
+		await post(page.getByRole('button', { name: 'Accept and schedule' }).first());
+		await page.getByText('In Ruck Tasks').waitFor();
+		assert.equal(mock.tasks.size, 1);
+		const t = [...mock.tasks.values()][0];
+		assert.equal(t.title, 'Honda CR-V: Change engine oil and filter');
+		assert.equal(t.project, 'Maintenance');
+		assert.ok(t.due_at, 'task has a due date');
+		assert.match(t.notes, /Due at 45,000 mi/);
+		assert.match(JSON.stringify(mock.calls.gemini[0]), /google_search/);
+	});
+
+	await step('reaching the mileage flags the task as due now', async () => {
+		await go(assetUrl + '?tab=metrics');
+		await page.getByLabel('New reading (mi)').fill('45100');
+		await post(page.getByRole('button', { name: 'Log reading' }));
+		await page.getByText('45,100 mi').first().waitFor();
+		const t = mock.tasks.get('t1');
+		assert.equal(t.priority, 1);
+		assert.match(t.notes, /reached 45,100/);
+		await go(assetUrl + '?tab=schedules');
+		await page.getByText('Overdue').waitFor();
+	});
+
+	await step(
+		'completing the task in Ruck Tasks records a service and creates the next task',
+		async () => {
+			mock.tasks.get('t1').status = 'done';
+			const res = await fetch(base + '/api/internal/sync', {
+				method: 'POST',
+				headers: { authorization: 'Bearer e2e-sync', 'content-type': 'application/json' },
+				body: '{}'
+			});
+			assert.equal(res.status, 200);
+			assert.deepEqual(await res.json(), { schedules: 1, failed: 0 });
+			assert.equal(
+				(
+					await fetch(base + '/api/internal/sync', {
+						method: 'POST',
+						headers: { authorization: 'Bearer nope', 'content-type': 'application/json' },
+						body: '{}'
+					})
+				).status,
+				401
+			);
+			assert.equal(mock.tasks.size, 2);
+			assert.match(mock.tasks.get('t2').notes, /Due at 50,100 mi/);
+			await go(assetUrl + '?tab=service');
+			await page.getByText('Completed in Ruck Tasks.').waitFor();
+		}
+	);
+
+	await step('upload an invoice, have it read, and log a service from it', async () => {
+		await go(assetUrl + '?tab=documents');
+		await page.locator('input[type=file]').setInputFiles({
+			name: 'invoice.png',
+			mimeType: 'image/png',
+			buffer: Buffer.from(
+				'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+				'base64'
+			)
+		});
+		await post(page.getByRole('button', { name: 'Upload' }));
+		await page.getByText(/Acme Auto/).waitFor();
+		await shot('documents');
+		await page.getByRole('link', { name: 'Create service record' }).click();
+		await page.waitForURL(/from=/);
+		await hydrated();
+		await page.getByText(/Prefilled from invoice.png/).waitFor();
+		assert.equal(await page.getByLabel('What was done').inputValue(), 'Oil change');
+		assert.equal(await page.getByLabel('Done by').inputValue(), 'Acme Auto');
+		await shot('service-prefilled');
+		await post(page.getByRole('button', { name: 'Save service record' }));
+		await page.getByText('$120.50').waitFor();
+		const img = await page.request.get(
+			base + (await page.getByRole('link', { name: 'invoice.png' }).getAttribute('href'))
+		);
+		assert.equal(img.status(), 200);
+		assert.equal(img.headers()['content-type'], 'image/png');
+	});
+
+	await step('logging a scheduled job in Maint closes its task and opens the next', async () => {
+		await go(assetUrl + '?tab=schedules');
+		await page.getByRole('link', { name: 'Log as done' }).click();
+		await page.waitForURL(/schedule=/);
+		await hydrated();
+		await page.getByLabel('Odometer (mi)').fill('50200');
+		await post(page.getByRole('button', { name: 'Save service record' }));
+		await page.waitForURL(/tab=service/);
+		assert.equal(mock.tasks.get('t2').status, 'done');
+		assert.equal(mock.tasks.size, 3);
+		assert.match(mock.tasks.get('t3').notes, /Due at 55,200 mi/);
+	});
+
+	await step('a manual calendar schedule uses the RRULE input', async () => {
+		await go(assetUrl + '?tab=schedules');
+		await page.getByLabel('Job').fill('Wash and wax');
+		await shot('schedules');
+		await post(page.getByRole('button', { name: 'Add schedule' }));
+		await page.getByText('Wash and wax').first().waitFor();
+		assert.equal(mock.tasks.size, 4);
+	});
+
+	await step('other users cannot see the household, asset or files', async () => {
+		const other = await browser.newContext();
+		const p2 = await other.newPage();
+		await p2.goto(base + '/auth/dev?email=mallory@example.com');
+		assert.equal((await p2.goto(assetUrl)).status(), 404);
+		const fileHref = await (async () => {
+			await go(assetUrl + '?tab=documents');
+			return page.locator('a[href^="/files/"]').first().getAttribute('href');
+		})();
+		assert.equal((await p2.request.get(base + fileHref)).status(), 404);
+		const anon = await browser.newContext();
+		const r = await anon.request.get(base + fileHref, { maxRedirects: 0 });
+		assert.equal(r.status(), 303);
+		await other.close();
+		await anon.close();
+	});
+
+	await step('dashboard', async () => {
+		await go(base + '/');
+		await page.getByRole('heading', { name: 'Needs attention' }).waitFor();
+		await shot('dashboard');
+		await go(assetUrl);
+		await shot('overview');
+	});
+
+	assert.deepEqual(errors, [], 'no uncaught page errors');
+	console.log('all e2e steps passed');
+} catch (e) {
+	failed = true;
+	console.error(e);
+	if (shots && page)
+		await page.screenshot({ path: `${shots}/failure.png`, fullPage: true }).catch(() => {});
+	console.error(log.split('\n').slice(-40).join('\n'));
+} finally {
+	await browser.close();
+	try {
+		process.kill(-dev.pid);
+	} catch {}
+	mock.close();
+	process.exit(failed ? 1 : 0);
+}

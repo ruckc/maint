@@ -1,0 +1,17 @@
+// Companion Worker: wakes Maint's task sync on a schedule.
+// The SvelteKit adapter cannot export Durable Objects, and schedules here are RFC 5545 rules
+// rather than cron triggers, so a Durable Object alarm computes its own next run from SYNC_RRULE.
+{
+	"name": "maint-scheduler",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": true,
+	"observability": { "enabled": true },
+	"vars": {
+		"MAINT_URL": "https://maint.ruck.io",
+		"SYNC_RRULE": "DTSTART:20260101T000000Z\nRRULE:FREQ=MINUTELY;INTERVAL=30"
+	},
+	// Secret (set with `npx wrangler secret put SYNC_SECRET -c scheduler/wrangler.jsonc`): SYNC_SECRET, same value as Maint's.
+	"durable_objects": { "bindings": [{ "name": "SCHEDULER", "class_name": "Scheduler" }] },
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Scheduler"] }]
+}
