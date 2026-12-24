@@ -4,6 +4,7 @@
 		"strict": true,
 		"types": ["$app/types", "node"]
 	},
+	"contentMappers": [{ "package": "@sveltejs/ts-content-mapper", "include": ["src/**/*"] }],
 	"exclude": ["src/service-worker.ts", "node_modules", "scheduler"],
 	"include": [
 		"src",

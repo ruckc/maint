@@ -51,5 +51,5 @@ export default defineConfig(
 			'svelte/no-navigation-without-resolve': 'off'
 		}
 	},
-	{ ignores: ['src/service-worker.ts', 'scheduler/', 'e2e/'] }
+	{ ignores: ['src/service-worker.ts', 'scheduler/', 'e2e/', 'scripts/'] }
 );

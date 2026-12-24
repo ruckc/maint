@@ -1,3 +1,4 @@
+import type { PageServerLoad, Actions } from './$types';
 import { redirect } from '@sveltejs/kit';
 import { requireUser } from '#lib/server/auth.ts';
 import { household, canEdit } from '#lib/server/access.ts';
@@ -7,7 +8,7 @@ import { KIND_VALUES } from '#lib/kinds.ts';
 import { dueItems } from '#lib/server/queries.ts';
 import { syncAll } from '#lib/server/sync.ts';
 
-export const load = async ({ params, locals, url }) => {
+export const load = (async ({ params, locals, url }) => {
 	const user = requireUser(locals, url);
 	const h = await household(user.id, params.hid);
 	const assets = await all<{
@@ -38,7 +39,7 @@ export const load = async ({ params, locals, url }) => {
 		spendCents: spend?.cents ?? 0,
 		canEdit: canEdit(h.role)
 	};
-};
+}) satisfies PageServerLoad;
 
 export const actions = {
 	createAsset: async ({ request, params, locals }) => {
@@ -74,4 +75,4 @@ export const actions = {
 		const result = await syncAll(url.origin, h.id);
 		return { synced: result };
 	}
-};
+} satisfies Actions;

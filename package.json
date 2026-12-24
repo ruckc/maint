@@ -14,7 +14,7 @@
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-		"lint": "prettier --check . && eslint .",
+		"lint": "prettier --check . && node --require ./scripts/eslint-ts6.cjs node_modules/eslint/bin/eslint.js .",
 		"format": "prettier --write .",
 		"test:unit": "vitest",
 		"test": "npm run test:unit -- --run",
@@ -25,8 +25,10 @@
 		"@eslint/js": "^10.0.1",
 		"@sveltejs/adapter-cloudflare": "^10.0.0",
 		"@sveltejs/kit": "^3.7.0",
+		"@sveltejs/ts-content-mapper": "^0.2.2",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@types/node": "^26",
+		"@typescript/typescript6": "^6.0.2",
 		"cf": "^1.4.0",
 		"eslint": "^10.15.0",
 		"eslint-config-prettier": "^10.1.8",
@@ -36,16 +38,21 @@
 		"prettier": "^3.10.1",
 		"prettier-plugin-svelte": "^4.1.1",
 		"svelte": "^5.63.0",
-		"svelte-check": "^4.7.8",
-		"typescript": "^6.0.3",
+		"svelte-check": "^4.8.2",
+		"typescript": "^7.1.2",
 		"typescript-eslint": "^8.72.2",
 		"vite": "^8.4.5",
 		"vitest": "^5.1.0",
 		"wrangler": "^4.177.0"
 	},
 	"dependencies": {
-		"@ruckc/truss-chart": "^1.83.0",
-		"@ruckc/truss-ui": "^1.83.0",
+		"@ruckc/truss-chart": "^1.84.0",
+		"@ruckc/truss-ui": "^1.84.0",
 		"valibot": "^1.6.0"
+	},
+	"overrides": {
+		"typescript-eslint": {
+			"typescript": "$typescript"
+		}
 	}
 }

@@ -1,7 +1,8 @@
+import type { LayoutServerLoad } from './$types';
 import { all } from '#lib/server/db.ts';
 import { isConnected } from '#lib/server/tasks.ts';
 
-export const load = async ({ locals }) => {
+export const load = (async ({ locals }) => {
 	const user = locals.user;
 	if (!user) return { user: null, households: [], tasksConnected: false };
 	const households = await all<{ id: string; name: string; role: string }>(
@@ -9,4 +10,4 @@ export const load = async ({ locals }) => {
 		user.id
 	);
 	return { user, households, tasksConnected: await isConnected(user.id) };
-};
+}) satisfies LayoutServerLoad;

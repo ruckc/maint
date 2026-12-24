@@ -1,17 +1,18 @@
+import type { PageServerLoad, Actions } from './$types';
 import { redirect } from '@sveltejs/kit';
 import { requireUser } from '#lib/server/auth.ts';
 import { insert, newId, now } from '#lib/server/db.ts';
 import { invalid, text } from '#lib/server/form.ts';
 import { dueItems } from '#lib/server/queries.ts';
 
-export const load = async ({ locals }) => {
+export const load = (async ({ locals }) => {
 	if (!locals.user) return { due: [] };
 	return {
 		due: (await dueItems(locals.user.id)).filter(
 			(d) => d.state !== 'upcoming' && d.state !== 'unscheduled'
 		)
 	};
-};
+}) satisfies PageServerLoad;
 
 export const actions = {
 	createHousehold: async ({ request, locals }) => {
@@ -30,4 +31,4 @@ export const actions = {
 		await insert('members', { household_id: id, user_id: user.id, role: 'owner' });
 		redirect(303, `/h/${id}`);
 	}
-};
+} satisfies Actions;

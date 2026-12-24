@@ -1,9 +1,10 @@
+import type { RequestHandler } from './$types';
 import { dev } from '$app/env';
 import { error, redirect } from '@sveltejs/kit';
 import { startSession, upsertUser } from '#lib/server/auth.ts';
 
 /** Local development only: signs in as any email without Google. Never available in a built Worker. */
-export const GET = async ({ url, cookies }) => {
+export const GET: RequestHandler = async ({ url, cookies }) => {
 	if (!dev) error(404, 'Not found');
 	const email = url.searchParams.get('email') ?? 'dev@example.com';
 	await startSession(

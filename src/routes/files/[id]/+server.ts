@@ -1,3 +1,4 @@
+import type { RequestHandler } from './$types';
 import { env } from 'cloudflare:workers';
 import { error } from '@sveltejs/kit';
 import { requireUser } from '#lib/server/auth.ts';
@@ -6,7 +7,7 @@ import { first } from '#lib/server/db.ts';
 
 const INLINE = /^(image\/(jpeg|png|webp|gif|avif)|application\/pdf)$/;
 
-export const GET = async ({ params, locals, url }) => {
+export const GET: RequestHandler = async ({ params, locals, url }) => {
 	const user = requireUser(locals, url);
 	const doc = await first<{
 		household_id: string;

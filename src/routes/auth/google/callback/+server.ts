@@ -1,7 +1,8 @@
+import type { RequestHandler } from './$types';
 import { error, redirect } from '@sveltejs/kit';
 import { googleExchange, safeNext, startSession, takeState, upsertUser } from '#lib/server/auth.ts';
 
-export const GET = async ({ url, cookies }) => {
+export const GET: RequestHandler = async ({ url, cookies }) => {
 	const code = url.searchParams.get('code');
 	if (!code)
 		error(

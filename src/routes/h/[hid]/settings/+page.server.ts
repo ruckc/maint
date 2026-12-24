@@ -1,3 +1,4 @@
+import type { PageServerLoad, Actions } from './$types';
 import { redirect } from '@sveltejs/kit';
 import { requireUser } from '#lib/server/auth.ts';
 import { household } from '#lib/server/access.ts';
@@ -6,7 +7,7 @@ import { invalid, oneOf, text } from '#lib/server/form.ts';
 
 const ROLES = ['owner', 'editor', 'viewer'] as const;
 
-export const load = async ({ params, locals, url }) => {
+export const load = (async ({ params, locals, url }) => {
 	const user = requireUser(locals, url);
 	const h = await household(user.id, params.hid);
 	const members = await all<{ user_id: string; name: string; email: string; role: string }>(
@@ -18,7 +19,7 @@ export const load = async ({ params, locals, url }) => {
 		h.id
 	);
 	return { title: `${h.name} settings`, household: h, members, invites, me: user.id };
-};
+}) satisfies PageServerLoad;
 
 const owners = async (hid: string) =>
 	(
@@ -112,4 +113,4 @@ export const actions = {
 		);
 		if (userId === user.id) redirect(303, '/');
 	}
-};
+} satisfies Actions;

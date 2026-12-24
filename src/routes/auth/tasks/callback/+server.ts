@@ -1,10 +1,11 @@
+import type { RequestHandler } from './$types';
 import { env, waitUntil } from 'cloudflare:workers';
 import { error, redirect } from '@sveltejs/kit';
 import { requireUser, safeNext, takeState } from '#lib/server/auth.ts';
 import { completeConnect } from '#lib/server/tasks.ts';
 import { syncAll } from '#lib/server/sync.ts';
 
-export const GET = async ({ url, locals }) => {
+export const GET: RequestHandler = async ({ url, locals }) => {
 	const user = requireUser(locals, url);
 	const code = url.searchParams.get('code');
 	if (!code) redirect(303, '/settings?tasks=denied');

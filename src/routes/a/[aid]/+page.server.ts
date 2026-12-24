@@ -1,3 +1,4 @@
+import type { PageServerLoad, Actions } from './$types';
 import { env } from 'cloudflare:workers';
 import { fail, redirect } from '@sveltejs/kit';
 import { requireUser } from '#lib/server/auth.ts';
@@ -35,7 +36,7 @@ type Reading = {
 	note: string | null;
 };
 
-export const load = async ({ params, locals, url }) => {
+export const load = (async ({ params, locals, url }) => {
 	const user = requireUser(locals, url);
 	const { asset, household } = await loadAsset(user.id, params.aid);
 	const [
@@ -166,7 +167,7 @@ export const load = async ({ params, locals, url }) => {
 		me: user.id,
 		aiConfigured: !!env.GEMINI_API_KEY
 	};
-};
+}) satisfies PageServerLoad;
 
 /** Every action needs editor rights on the asset's household. */
 async function ctx(event: { params: { aid: string }; locals: App.Locals; request: Request }) {
@@ -669,4 +670,4 @@ export const actions = {
 			warning: await trySync(() => reconcile(id, new Clients(event.url.origin), event.url.origin))
 		};
 	}
-};
+} satisfies Actions;
