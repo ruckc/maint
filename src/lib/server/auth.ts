@@ -95,6 +95,13 @@ export async function loginUrl(origin: string, returnTo: string | null) {
  * with this app's ES256 key. The provider holds only the public key, so no shared secret exists.
  * Without a key (a public development client) PKCE alone authenticates the request.
  */
+/** Public JWK of the client-assertion key, served at /oauth/jwks.json. Never includes `d`. */
+export function publicJwk(): Record<string, string> | null {
+	if (!env.OIDC_PRIVATE_KEY) return null;
+	const { kty, crv, x, y, kid } = JSON.parse(env.OIDC_PRIVATE_KEY) as Record<string, string>;
+	return { kty, crv, x, y, kid, use: 'sig', alg: 'ES256' };
+}
+
 async function clientAssertion(audience: string): Promise<Record<string, string>> {
 	if (!env.OIDC_PRIVATE_KEY) return {};
 	const jwk = JSON.parse(env.OIDC_PRIVATE_KEY) as JsonWebKey & { kid?: string };

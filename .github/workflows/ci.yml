@@ -56,9 +56,24 @@ jobs:
           cache: npm
       - run: npm ci
         if: steps.creds.outputs.ready == 'true'
+      # The key Maint authenticates to auth.ruck.io with. Created once on the runner and stored
+      # only as a Worker secret; later deploys reuse it. Delete the secret to rotate.
+      - name: Ensure the sign-in key exists
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          secrets=$(npx wrangler secret list --name maint --format json)
+          if grep -q '"OIDC_PRIVATE_KEY"' <<< "$secrets"; then
+            echo "OIDC_PRIVATE_KEY already exists; reusing it."
+          else
+            node scripts/oidc-keygen.mjs 2> public.txt | npx wrangler secret put OIDC_PRIVATE_KEY --name maint
+            cat public.txt
+          fi
       - name: Deploy Maint
         if: steps.creds.outputs.ready == 'true'
         run: npx cf deploy
+      - name: Show the public sign-in key
+        if: steps.creds.outputs.ready == 'true'
+        run: curl -fsS --retry 5 --retry-all-errors https://maint.ruck.io/oauth/jwks.json
       - name: Deploy the scheduler and arm it
         if: steps.creds.outputs.ready == 'true'
         run: |
