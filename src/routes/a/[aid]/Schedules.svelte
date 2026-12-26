@@ -15,7 +15,8 @@
 		Textarea
 	} from '@ruckc/truss-ui';
 	import { describeRRule } from '@ruckc/truss-ui/rrule';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { page } from '$app/state';
 	import { day, num } from '#lib/kinds.ts';
 	import { monthlyRule } from '#lib/due.ts';
 	import type { PageData } from './$types';
@@ -46,6 +47,17 @@
 	};
 
 	let researching = $state(false);
+	let researchForm = $state<HTMLFormElement>();
+	// A newly added thing arrives with ?research=1: look up its schedule without being asked.
+	onMount(() => {
+		if (
+			page.url.searchParams.has('research') &&
+			data.canEdit &&
+			data.aiConfigured &&
+			!data.research
+		)
+			researchForm?.requestSubmit();
+	});
 	let useRrule = $state(true);
 	// Starts as "monthly from today" so the form is valid before the repeat is customised.
 	let rrule = $state(untrack(() => monthlyRule(1, data.household.timezone, new Date())));
@@ -61,7 +73,12 @@
 		<Cluster justify="between" align="center">
 			<Heading level={2} size="xl">Research agent</Heading>
 			{#if data.canEdit}
-				<form method="POST" action="?/research&tab=schedules" onsubmit={() => (researching = true)}>
+				<form
+					bind:this={researchForm}
+					method="POST"
+					action="?/research&tab=schedules"
+					onsubmit={() => (researching = true)}
+				>
 					<Button
 						type="submit"
 						loading={researching}

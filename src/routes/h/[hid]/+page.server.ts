@@ -1,4 +1,5 @@
 import type { PageServerLoad, Actions } from './$types';
+import { env } from 'cloudflare:workers';
 import { redirect } from '@sveltejs/kit';
 import { requireUser } from '#lib/server/auth.ts';
 import { household, canEdit } from '#lib/server/access.ts';
@@ -67,7 +68,8 @@ export const actions = {
 			created_by: user.id,
 			created_at: now()
 		});
-		redirect(303, `/a/${id}`);
+		// With the research agent available, go straight to looking up the maintenance schedule.
+		redirect(303, env.GEMINI_API_KEY ? `/a/${id}?tab=schedules&research=1` : `/a/${id}`);
 	},
 	sync: async ({ params, locals, url }) => {
 		const user = requireUser(locals);

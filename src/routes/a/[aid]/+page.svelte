@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Callout, Cluster, Heading, Stack, Tabs, Tag } from '@ruckc/truss-ui';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { kindLabel } from '#lib/kinds.ts';
 	import Overview from './Overview.svelte';
@@ -14,15 +15,13 @@
 		data.schedules.filter((s) => s.active && (s.state === 'overdue' || s.state === 'due-soon'))
 			.length
 	);
-	const tabs = $derived(
-		[
-			{ id: 'overview', label: 'Overview' },
-			{ id: 'schedules', label: due ? `Schedules (${due} due)` : 'Schedules' },
-			{ id: 'service', label: 'Service log' },
-			{ id: 'metrics', label: 'Metrics' },
-			{ id: 'documents', label: 'Photos and documents' }
-		].map((t) => ({ ...t, href: `?tab=${t.id}` }))
-	);
+	const tabs = $derived([
+		{ id: 'overview', label: 'Overview' },
+		{ id: 'schedules', label: due ? `Schedules (${due} due)` : 'Schedules' },
+		{ id: 'service', label: 'Service log' },
+		{ id: 'metrics', label: 'Metrics' },
+		{ id: 'documents', label: 'Photos and documents' }
+	]);
 </script>
 
 <Stack gap={4}>
@@ -55,7 +54,13 @@
 	{#if form?.alert}<Callout intent="warning" role="alert">{form.alert}</Callout>{/if}
 	{#if form?.saved}<Callout intent="success" role="status">Saved.</Callout>{/if}
 
-	<Tabs {tabs} value={tab} panel={false} label="Sections" />
+	<Tabs
+		{tabs}
+		value={tab}
+		panel={false}
+		label="Sections"
+		onchange={(id) => goto(`?tab=${id}`, { reset: false })}
+	/>
 
 	{#if tab === 'schedules'}<Schedules {data} />
 	{:else if tab === 'service'}<Service {data} />

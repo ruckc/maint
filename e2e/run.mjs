@@ -105,6 +105,16 @@ try {
 		await post(page.getByRole('button', { name: 'Add', exact: true }));
 		await page.waitForURL(/\/a\//);
 		await page.getByRole('heading', { name: 'Honda CR-V' }).waitFor();
+		// The maintenance schedule is researched without being asked.
+		await page.getByText('Change engine oil and filter').waitFor();
+		assert.equal(mock.calls.gemini.length, 1);
+	});
+
+	await step('tabs switch sections', async () => {
+		await hydrated();
+		await page.getByRole('tab', { name: 'Metrics' }).click();
+		await page.waitForURL(/tab=metrics/);
+		await page.getByRole('button', { name: 'Add metric' }).waitFor();
 	});
 	const assetUrl = page.url().split('?')[0];
 
@@ -120,7 +130,6 @@ try {
 
 	await step('research proposes jobs; accepting one creates a schedule and a task', async () => {
 		await go(assetUrl + '?tab=schedules');
-		await post(page.getByRole('button', { name: 'Research maintenance schedule' }));
 		await page.getByText('Change engine oil and filter').waitFor();
 		assert.equal(mock.tasks.size, 0, 'nothing is created before approval');
 		await shot('proposals');
