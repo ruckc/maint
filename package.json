@@ -46,8 +46,8 @@
 		"wrangler": "^4.177.0"
 	},
 	"dependencies": {
-		"@ruckc/truss-chart": "^1.84.0",
-		"@ruckc/truss-ui": "^1.84.0",
+		"@ruckc/truss-chart": "^1.85.0",
+		"@ruckc/truss-ui": "^1.85.0",
 		"valibot": "^1.6.0"
 	},
 	"overrides": {

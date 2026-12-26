@@ -326,7 +326,7 @@
 							label="Calendar schedule"
 							bind:value={rrule}
 							timeZone={data.household.timezone}
-							presets={['daily', 'weekly', 'monthly']}
+							presets={['daily', 'weekly', 'monthly', 'yearly']}
 							previewCount={3}
 						/>
 						<Select

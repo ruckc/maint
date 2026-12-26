@@ -31,12 +31,13 @@ export function reanchor(rrule: string, doneAt: Date): string {
 		month: '2-digit',
 		day: '2-digit'
 	}).format(doneAt);
-	// Weekday and day-of-month parts would pin the old dates; without them they follow the new start.
+	// Weekday, day-of-month and month parts would pin the old dates; without them they follow the new start.
 	return formatRRule({
 		...rule,
 		dtstart: `${date}T${rule.dtstart.slice(11)}`,
 		byDay: undefined,
 		byMonthDay: undefined,
+		byMonth: undefined,
 		count: undefined
 	});
 }
@@ -88,7 +89,10 @@ export function dueState(
 	return s.next_due_value != null ? 'upcoming' : 'unscheduled';
 }
 
-/** An RFC 5545 rule that repeats every `months` months from `start` (a wall-clock date in `tzid`) at 09:00. */
+/**
+ * An RFC 5545 rule that repeats every `months` months from `start` (a wall-clock date in `tzid`) at 09:00.
+ * Whole years are written as a yearly rule, so "every 12 months" reads and edits as "yearly".
+ */
 export function monthlyRule(months: number, tzid: string, start: Date): string {
 	const p = new Intl.DateTimeFormat('en-CA', {
 		timeZone: tzid,
@@ -96,10 +100,14 @@ export function monthlyRule(months: number, tzid: string, start: Date): string {
 		month: '2-digit',
 		day: '2-digit'
 	}).format(start);
+	const n = Math.max(1, Math.round(months));
+	const yearly = n % 12 === 0;
+	const interval = yearly ? n / 12 : n;
 	return formatRRule({
 		dtstart: `${p}T09:00:00`,
 		tzid,
-		freq: 'MONTHLY',
-		interval: Math.max(1, Math.round(months))
+		freq: yearly ? 'YEARLY' : 'MONTHLY',
+		// An interval of 1 is the default and is left out of the text.
+		interval: interval === 1 ? undefined : interval
 	});
 }

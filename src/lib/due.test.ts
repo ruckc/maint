@@ -91,9 +91,53 @@ describe('dueState', () => {
 });
 
 describe('monthlyRule', () => {
-	it('writes a yearly cadence as 12 months', () => {
-		expect(monthlyRule(12, 'America/Chicago', new Date('2026-12-24T18:00:00Z'))).toBe(
-			'DTSTART;TZID=America/Chicago:20261224T090000\nRRULE:FREQ=MONTHLY;INTERVAL=12'
+	const start = new Date('2026-12-24T18:00:00Z');
+	it('writes whole years as a yearly rule', () => {
+		expect(monthlyRule(12, 'America/Chicago', start)).toBe(
+			'DTSTART;TZID=America/Chicago:20261224T090000\nRRULE:FREQ=YEARLY'
 		);
+		expect(monthlyRule(24, 'UTC', start)).toBe(
+			'DTSTART:20261224T090000Z\nRRULE:FREQ=YEARLY;INTERVAL=2'
+		);
+	});
+	it('keeps other intervals monthly', () => {
+		expect(monthlyRule(6, 'UTC', start)).toBe(
+			'DTSTART:20261224T090000Z\nRRULE:FREQ=MONTHLY;INTERVAL=6'
+		);
+	});
+	it('is first due one year after the start', () => {
+		expect(intervalAfterStart(monthlyRule(12, 'UTC', start))).toBe('2027-12-24T09:00:00.000Z');
+	});
+});
+
+describe('yearly rules', () => {
+	const october = 'DTSTART;TZID=UTC:20261015T090000\nRRULE:FREQ=YEARLY;BYMONTH=10;BYMONTHDAY=15';
+	it('calendar anchored: stays on its month whenever the job was done', () => {
+		const a = advance(
+			{
+				rrule: october,
+				anchor: 'calendar',
+				every_value: null,
+				next_due_at: '2027-10-15T09:00:00.000Z',
+				next_due_value: null
+			},
+			new Date('2027-11-20T12:00:00Z'),
+			null
+		);
+		expect(a.next_due_at).toBe('2028-10-15T09:00:00.000Z');
+	});
+	it('completion anchored: a year after it was done, dropping the month pin', () => {
+		const a = advance(
+			{
+				rrule: october,
+				every_value: null,
+				next_due_at: '2027-10-15T09:00:00.000Z',
+				next_due_value: null
+			},
+			new Date('2027-11-20T12:00:00Z'),
+			null
+		);
+		expect(a.rrule).toBe('DTSTART:20271120T090000Z\nRRULE:FREQ=YEARLY');
+		expect(a.next_due_at).toBe('2028-11-20T09:00:00.000Z');
 	});
 });

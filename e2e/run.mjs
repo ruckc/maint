@@ -215,6 +215,23 @@ try {
 		assert.equal(mock.tasks.size, 4);
 	});
 
+	await step(
+		'a 12-month suggestion becomes a yearly schedule, and Yearly is offered in the form',
+		async () => {
+			await go(assetUrl + '?tab=schedules');
+			await post(page.getByRole('button', { name: 'Accept and schedule' }).first());
+			await page
+				.getByText(/^Yearly on day/)
+				.first()
+				.waitFor();
+			assert.equal(mock.tasks.size, 5);
+			assert.equal([...mock.tasks.values()].at(-1).title, 'Honda CR-V: Replace cabin air filter');
+			await page.getByRole('combobox', { name: 'Repeat' }).click();
+			await page.getByRole('option', { name: 'Yearly' }).waitFor();
+			await page.keyboard.press('Escape');
+		}
+	);
+
 	await step('other users cannot see the household, asset or files', async () => {
 		const other = await browser.newContext();
 		const p2 = await other.newPage();
