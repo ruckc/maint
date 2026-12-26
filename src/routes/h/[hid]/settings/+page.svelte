@@ -93,7 +93,7 @@
 						<div>
 							<strong>{i.email}</strong>
 							<div class="muted">
-								Invited as {i.role}; joins when they sign in with this Google account
+								Invited as {i.role}; joins when they sign in with this email address
 							</div>
 						</div>
 						{#if owner}
@@ -114,7 +114,7 @@
 		<section>
 			<Heading level={2} size="xl">Invite someone</Heading>
 			<form method="POST" action="?/invite" class="row">
-				<Input name="email" type="email" label="Google account email" required />
+				<Input name="email" type="email" label="Email address" required />
 				<Select name="role" label="Role" options={roles} bind:value={inviteRole} />
 				<div class="fixed"><Button type="submit">Invite</Button></div>
 			</form>

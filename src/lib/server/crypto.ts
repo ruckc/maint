@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 
 const enc = new TextEncoder();
+export const base64url = (b: ArrayBuffer | Uint8Array) => b64u(b);
 const b64u = (b: ArrayBuffer | Uint8Array) =>
 	btoa(String.fromCharCode(...new Uint8Array(b as ArrayBuffer)))
 		.replaceAll('+', '-')

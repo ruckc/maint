@@ -39,7 +39,7 @@ cp .dev.vars.example .dev.vars   # set SESSION_SECRET at least
 npm run dev
 ```
 
-Local D1 and R2 are simulated. Without Google credentials, sign in at `/auth/dev?email=you@example.com` (dev server only; the route
+Local D1 and R2 are simulated. Sign in at `/auth/dev?email=you@example.com` (dev server only; the route
 does not exist in a build).
 
 ```sh
@@ -51,12 +51,17 @@ npm run test:e2e                            # browser flows with mocked Ruck Tas
 
 Secrets on the `maint` Worker:
 
-| Secret                                     | Purpose                                                                                                                          |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth client (web application). Redirect URI: `https://maint.ruck.io/auth/google/callback`                                |
-| `GEMINI_API_KEY`                           | Gemini API key for research and document reading                                                                                 |
-| `SESSION_SECRET`                           | 32+ random characters; derives the key that encrypts Ruck Tasks tokens at rest. Changing it disconnects everyone from Ruck Tasks |
-| `SYNC_SECRET`                              | Shared with the scheduler Worker, which must have the same value                                                                 |
+| Secret             | Purpose                                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `OIDC_PRIVATE_KEY` | ES256 private key (JWK) that signs Maint's client assertion to auth.ruck.io. Generate it with `node scripts/oidc-keygen.mjs`     |
+| `GEMINI_API_KEY`   | Gemini API key for research and document reading                                                                                 |
+| `SESSION_SECRET`   | 32+ random characters; derives the key that encrypts Ruck Tasks tokens at rest. Changing it disconnects everyone from Ruck Tasks |
+| `SYNC_SECRET`      | Shared with the scheduler Worker, which must have the same value                                                                 |
+
+Sign-in is OpenID Connect against [auth.ruck.io](https://auth.ruck.io) (`OIDC_ISSUER`), where Maint is the confidential client
+`external/maint` (`OIDC_CLIENT_ID`). It authenticates with `private_key_jwt`: auth.ruck.io stores only the public key, so there is
+no shared client secret. Redirect URI `https://maint.ruck.io/auth/callback`, post-logout redirect `https://maint.ruck.io/`.
+People are matched by the provider's `sub`; an existing account is carried over by its verified email.
 
 `GEMINI_MODEL` and `GEMINI_BASE_URL` in `cloudflare.config.ts` choose the model and let calls go through a gateway.
 

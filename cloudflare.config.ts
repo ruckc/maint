@@ -3,7 +3,7 @@ import { bindings, defineConfig } from 'cf/config';
 /**
  * Cloudflare deployment config. The SvelteKit adapter supplies the Worker entrypoint.
  * Secrets (set once with `npx cf secret put <NAME>` or in the dashboard):
- * GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GEMINI_API_KEY, SESSION_SECRET, SYNC_SECRET.
+ * OIDC_PRIVATE_KEY, GEMINI_API_KEY, SESSION_SECRET, SYNC_SECRET.
  */
 export default defineConfig({
 	worker: {
@@ -19,8 +19,11 @@ export default defineConfig({
 			GEMINI_MODEL: bindings.text('gemini-flash-latest'),
 			// Point this at a gateway to route Gemini calls through it.
 			GEMINI_BASE_URL: bindings.text('https://generativelanguage.googleapis.com'),
-			GOOGLE_CLIENT_ID: bindings.secret(),
-			GOOGLE_CLIENT_SECRET: bindings.secret(),
+			// Sign-in: auth.ruck.io, where this app is registered as the client external/maint.
+			OIDC_ISSUER: bindings.text('https://auth.ruck.io'),
+			OIDC_CLIENT_ID: bindings.text('rio_xcc6vx6a36ffnlqeykle6uob4p'),
+			// ES256 private key as a JWK; auth.ruck.io holds only the public half (see scripts/oidc-keygen.mjs).
+			OIDC_PRIVATE_KEY: bindings.secret(),
 			GEMINI_API_KEY: bindings.secret(),
 			SESSION_SECRET: bindings.secret(),
 			SYNC_SECRET: bindings.secret()

@@ -1,6 +1,6 @@
 # Copy to .dev.vars for local development. Never commit .dev.vars.
 SESSION_SECRET=replace-with-at-least-32-random-characters
 SYNC_SECRET=replace-with-a-random-string
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
+# Only needed to sign in through auth.ruck.io locally; /auth/dev works without it.
+OIDC_PRIVATE_KEY=
 GEMINI_API_KEY=

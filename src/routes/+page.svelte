@@ -7,7 +7,6 @@
 		Grid,
 		Heading,
 		Input,
-		ProviderButton,
 		Stack,
 		Text
 	} from '@ruckc/truss-ui';
@@ -28,10 +27,13 @@
 			schedules researched for you, tasks sent to Ruck Tasks, and a full paper trail of photos,
 			receipts and invoices.
 		</Text>
-		<ProviderButton
-			provider="google"
-			href={next ? `/auth/google?next=${encodeURIComponent(next)}` : '/auth/google'}
-		/>
+		<Button
+			href={next ? `/auth/login?next=${encodeURIComponent(next)}` : '/auth/login'}
+			size="lg"
+			icon="sign-in"
+		>
+			Sign in
+		</Button>
 	</Stack>
 {:else}
 	<Stack gap={6}>

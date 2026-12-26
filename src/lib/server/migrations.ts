@@ -74,5 +74,10 @@ export const migrations: { id: string; sql: string[] }[] = [
 				title text not null, instructions text, interval_months integer, usage_interval real, usage_unit text,
 				sources text not null default '[]', confidence text, status text not null default 'pending')`
 		]
+	},
+	{
+		// Sign-in moved from Google to auth.ruck.io: the subject is no longer Google's.
+		id: '0002_oidc_subject',
+		sql: [`alter table users rename column google_sub to sub`]
 	}
 ];

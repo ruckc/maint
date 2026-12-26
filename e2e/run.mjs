@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { generateKeyPairSync } from 'node:crypto';
 import { startMock } from './mock.mjs';
 
 const APP = 5188,
@@ -11,7 +12,10 @@ const APP = 5188,
 const base = `http://localhost:${APP}`;
 const shots = process.env.SHOTS_DIR;
 fs.rmSync('.wrangler/e2e', { recursive: true, force: true });
-const mock = await startMock(MOCK);
+// A throwaway client key: the app signs with the private half, the mock provider verifies with the public half.
+const keys = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+const kid = 'e2e-key';
+const mock = await startMock(MOCK, { ...keys.publicKey.export({ format: 'jwk' }), kid });
 const dev = spawn('npx', ['vite', 'dev', '--port', String(APP), '--strictPort'], {
 	env: {
 		...process.env,
@@ -19,6 +23,9 @@ const dev = spawn('npx', ['vite', 'dev', '--port', String(APP), '--strictPort'],
 		TASKS_URL: `http://localhost:${MOCK}`,
 		GEMINI_BASE_URL: `http://localhost:${MOCK}`,
 		GEMINI_API_KEY: 'test',
+		OIDC_ISSUER: `http://localhost:${MOCK}`,
+		OIDC_CLIENT_ID: 'maint',
+		OIDC_PRIVATE_KEY: JSON.stringify({ ...keys.privateKey.export({ format: 'jwk' }), kid }),
 		SESSION_SECRET: 'e2e-session-secret-0123456789abcdef',
 		SYNC_SECRET: 'e2e-sync'
 	},
@@ -67,8 +74,12 @@ try {
 
 	await step('sign in and create a household', async () => {
 		await go(base + '/');
-		await page.getByRole('link', { name: /Google/ }).waitFor();
-		await page.goto(base + '/auth/dev?email=alex@example.com');
+		// The real OpenID Connect flow, against the mock identity provider.
+		await page.getByRole('link', { name: 'Sign in' }).click();
+		await page.getByLabel('New household').waitFor();
+		await hydrated();
+		assert.equal(mock.calls.token.client_id, 'maint');
+		assert.ok(mock.calls.token.client_assertion, 'authenticated with private_key_jwt');
 		await page.getByLabel('New household').fill('Home');
 		await post(page.getByRole('button', { name: 'Create household' }));
 		await page.waitForURL(/\/h\//);
@@ -247,6 +258,23 @@ try {
 		assert.equal(r.status(), 303);
 		await other.close();
 		await anon.close();
+	});
+
+	await step('sign-in refuses an unverified email and a replayed callback', async () => {
+		const ctx2 = await browser.newContext();
+		const p3 = await ctx2.newPage();
+		mock.idp.email = 'eve@example.com';
+		mock.idp.verified = false;
+		assert.equal((await p3.goto(base + '/auth/login')).status(), 403);
+		mock.idp.verified = true;
+		const callbacks = [];
+		p3.on('request', (r) => r.url().includes('/auth/callback') && callbacks.push(r.url()));
+		assert.equal((await p3.goto(base + '/auth/login')).status(), 200);
+		assert.equal((await p3.goto(callbacks.at(-1))).status(), 400, 'state and code are single use');
+		await p3.goto(base + '/');
+		await p3.getByRole('button', { name: 'Sign out' }).click();
+		await p3.getByRole('link', { name: 'Sign in' }).waitFor();
+		await ctx2.close();
 	});
 
 	await step('dashboard', async () => {
