@@ -51,12 +51,12 @@ npm run test:e2e                            # browser flows with mocked Ruck Tas
 
 Secrets on the `maint` Worker:
 
-| Secret             | Purpose                                                                                                                          |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `OIDC_PRIVATE_KEY` | ES256 private key (JWK) that signs Maint's client assertion to auth.ruck.io. Generate it with `node scripts/oidc-keygen.mjs`     |
-| `GEMINI_API_KEY`   | Gemini API key for research and document reading                                                                                 |
-| `SESSION_SECRET`   | 32+ random characters; derives the key that encrypts Ruck Tasks tokens at rest. Changing it disconnects everyone from Ruck Tasks |
-| `SYNC_SECRET`      | Shared with the scheduler Worker, which must have the same value                                                                 |
+| Secret             | Purpose                                                                                                                                                           |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OIDC_PRIVATE_KEY` | ES256 private key (JWK) that signs Maint's client assertion to auth.ruck.io. Generate it with `node scripts/oidc-keygen.mjs`                                      |
+| `GEMINI_API_KEY`   | Gemini API key for research and document reading. The deploy workflow copies it from the GitHub `production` environment secret of the same name when that is set |
+| `SESSION_SECRET`   | 32+ random characters; derives the key that encrypts Ruck Tasks tokens at rest. Changing it disconnects everyone from Ruck Tasks                                  |
+| `SYNC_SECRET`      | Shared with the scheduler Worker, which must have the same value                                                                                                  |
 
 Sign-in is OpenID Connect against [auth.ruck.io](https://auth.ruck.io) (`OIDC_ISSUER`), where Maint is the confidential client
 `external/maint` (`OIDC_CLIENT_ID`). It authenticates with `private_key_jwt`: auth.ruck.io stores only the public key, so there is

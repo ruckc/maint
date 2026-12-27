@@ -38,6 +38,7 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
       - name: Check deploy credentials
         id: creds
@@ -68,6 +69,11 @@ jobs:
             node scripts/oidc-keygen.mjs 2> public.txt | npx wrangler secret put OIDC_PRIVATE_KEY --name maint
             cat public.txt
           fi
+      # GitHub is the source of the Gemini key: when the production environment has a
+      # GEMINI_API_KEY secret it is copied to the Worker; without one the Worker's value is kept.
+      - name: Set the Gemini key
+        if: steps.creds.outputs.ready == 'true' && env.GEMINI_API_KEY != ''
+        run: printf '%s' "$GEMINI_API_KEY" | npx wrangler secret put GEMINI_API_KEY --name maint
       - name: Deploy Maint
         if: steps.creds.outputs.ready == 'true'
         run: npx cf deploy
