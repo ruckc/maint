@@ -10,6 +10,7 @@
 		Tag,
 		Text
 	} from '@ruckc/truss-ui';
+	import PushToggle from '#lib/components/PushToggle.svelte';
 	import { act, field } from '#lib/act.ts';
 	import { createHousehold, disconnectTasks } from '#lib/households.remote.ts';
 	let { data } = $props();
@@ -39,6 +40,21 @@
 				</form>
 			{:else}
 				<div><Button href="/auth/tasks/connect/settings">Connect Ruck Tasks</Button></div>
+			{/if}
+		</Stack>
+	</Card>
+	<Card>
+		<Stack gap={3}>
+			<Heading level={2} size="xl">Notifications</Heading>
+			<Text>
+				Get a notification on this device when a job assigned to you becomes due or overdue, a
+				reading leaves its expected range, a warranty is about to end, or schedule research has
+				finished.
+			</Text>
+			{#if data.pushKey}
+				<PushToggle publicKey={data.pushKey} />
+			{:else}
+				<Text class="muted">Push notifications are not configured on this server.</Text>
 			{/if}
 		</Stack>
 	</Card>

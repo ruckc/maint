@@ -79,5 +79,17 @@ export const migrations: { id: string; sql: string[] }[] = [
 		// Sign-in moved from Google to auth.ruck.io: the subject is no longer Google's.
 		id: '0002_oidc_subject',
 		sql: [`alter table users rename column google_sub to sub`]
+	},
+	{
+		// Push notifications: the devices to notify, and what each schedule and warranty was last pushed for.
+		id: '0003_push',
+		sql: [
+			`create table push_subscriptions (
+				id text primary key, user_id text not null references users(id) on delete cascade,
+				endpoint text not null unique, p256dh text not null, auth text not null, created_at text not null)`,
+			`create index push_user on push_subscriptions(user_id)`,
+			`alter table schedules add column notified_state text`,
+			`alter table assets add column warranty_pushed integer not null default 0`
+		]
 	}
 ];

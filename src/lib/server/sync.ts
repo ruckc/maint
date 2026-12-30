@@ -1,6 +1,7 @@
 import { all, first, insert, newId, now, update } from './db';
 import { advance, dueState, type DueInput } from '#lib/due.ts';
 import { TasksClient, type Task, type TaskInput } from './tasks';
+import { sendPush, watchers } from './push';
 
 export const PROJECT = 'Maintenance';
 
@@ -228,6 +229,20 @@ async function warrantyReminders(clients: Clients, origin: string, householdId?:
 		 and warranty_expires <= ? and warranty_expires >= ? ${householdId ? 'and household_id = ?' : ''}`,
 		...[soon, now().slice(0, 10), ...(householdId ? [householdId] : [])]
 	);
+	for (const a of await all<{ id: string; name: string; warranty_expires: string }>(
+		`select id, name, warranty_expires from assets
+		 where warranty_expires is not null and warranty_pushed = 0 and archived = 0
+		 and warranty_expires <= ? and warranty_expires >= ? ${householdId ? 'and household_id = ?' : ''}`,
+		...[soon, now().slice(0, 10), ...(householdId ? [householdId] : [])]
+	)) {
+		await update('assets', a.id, { warranty_pushed: 1 });
+		await sendPush(await watchers(a.id), {
+			title: `${a.name}: warranty ends ${a.warranty_expires}`,
+			body: 'Check for anything worth claiming before it runs out.',
+			url: `/a/${a.id}`,
+			tag: `warranty-${a.id}`
+		});
+	}
 	for (const a of rows) {
 		const client = await clients.get(a.created_by);
 		if (!client) continue;
@@ -242,6 +257,27 @@ async function warrantyReminders(clients: Clients, origin: string, householdId?:
 	}
 }
 
+/** Pushes once when a job becomes due soon, and once more when it becomes overdue. */
+async function notifyDue(scheduleId: string) {
+	const s = await first<Ctx & { notified_state: string | null }>(
+		`${CTX} where s.id = ?`,
+		scheduleId
+	);
+	if (!s) return;
+	const state = s.active ? dueState(s, new Date(), s.latest) : 'upcoming';
+	if (state === s.notified_state) return;
+	await update('schedules', s.id, { notified_state: state });
+	// The first pass after a schedule is created only records where it stands.
+	const worse = state === 'overdue' || (state === 'due-soon' && s.notified_state !== 'overdue');
+	if (!worse || s.notified_state === null) return;
+	await sendPush([s.assignee_id], {
+		title: `${s.asset_name}: ${s.title}`,
+		body: state === 'overdue' ? 'This is now overdue.' : 'This is due soon.',
+		url: `/a/${s.asset_id}/schedules`,
+		tag: `schedule-${s.id}`
+	});
+}
+
 /** Reconciles every schedule (optionally of one household). One failing schedule does not stop the rest. */
 export async function syncAll(origin: string, householdId?: string) {
 	const clients = new Clients(origin, true);
@@ -254,6 +290,7 @@ export async function syncAll(origin: string, householdId?: string) {
 	for (const { id } of ids) {
 		try {
 			await reconcile(id, clients, origin);
+			await notifyDue(id);
 		} catch (e) {
 			failed++;
 			console.error('sync failed for schedule', id, e);

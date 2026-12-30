@@ -32,6 +32,40 @@ sw.addEventListener('activate', (event) => {
 	);
 });
 
+// A push carries { title, body, url, tag }; tapping the notification opens (or focuses) that page.
+sw.addEventListener('push', (event) => {
+	let data: { title?: string; body?: string; url?: string; tag?: string } = {};
+	try {
+		data = (event.data?.json() ?? {}) as typeof data;
+	} catch {
+		data = { title: event.data?.text() };
+	}
+	event.waitUntil(
+		sw.registration.showNotification(data.title ?? 'Maint', {
+			body: data.body,
+			tag: data.tag,
+			icon: '/icon-192.png',
+			badge: '/badge-96.png',
+			data: { url: data.url ?? '/' }
+		})
+	);
+});
+
+sw.addEventListener('notificationclick', (event) => {
+	event.notification.close();
+	const url = new URL((event.notification.data as { url?: string })?.url ?? '/', sw.location.origin)
+		.href;
+	event.waitUntil(
+		sw.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
+			const open = windows.find((w) => 'focus' in w);
+			if (open) {
+				await open.focus();
+				if ('navigate' in open) await open.navigate(url).catch(() => {});
+			} else await sw.clients.openWindow(url);
+		})
+	);
+});
+
 sw.addEventListener('fetch', (event) => {
 	const { request } = event;
 	if (request.method !== 'GET') return;

@@ -26,6 +26,7 @@ const dev = spawn('npx', ['vite', 'dev', '--port', String(APP), '--strictPort'],
 		OIDC_ISSUER: `http://localhost:${MOCK}`,
 		OIDC_CLIENT_ID: 'maint',
 		OIDC_PRIVATE_KEY: JSON.stringify({ ...keys.privateKey.export({ format: 'jwk' }), kid }),
+		VAPID_PRIVATE_KEY: JSON.stringify(keys.privateKey.export({ format: 'jwk' })),
 		SESSION_SECRET: 'e2e-session-secret-0123456789abcdef',
 		SYNC_SECRET: 'e2e-sync'
 	},
@@ -299,6 +300,7 @@ try {
 		await page.getByRole('button', { name: 'Account' }).click();
 		await page.getByRole('menuitem', { name: 'Settings' }).click();
 		await page.waitForURL(/\/settings$/);
+		await page.getByRole('heading', { name: 'Notifications' }).waitFor();
 		await go(assetUrl);
 		await shot('overview');
 	});

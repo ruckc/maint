@@ -1,11 +1,10 @@
-// Generates the ES256 key pair Maint uses to authenticate to auth.ruck.io (private_key_jwt).
+// Generates an ES256 (P-256) key pair as JWKs: the private key on stdout, the public key on stderr.
+// Maint uses one for signing in to auth.ruck.io (OIDC_PRIVATE_KEY) and one for push notifications
+// (VAPID_PRIVATE_KEY). The deploy workflow runs this when the Worker secret is missing:
 //
-//   node scripts/oidc-keygen.mjs > oidc-private.jwk      # public JWK is printed to stderr
-//   npx wrangler secret put OIDC_PRIVATE_KEY --name maint < oidc-private.jwk
-//   rm oidc-private.jwk
+//   node scripts/keygen.mjs | npx wrangler secret put OIDC_PRIVATE_KEY --name maint
 //
-// Register the PUBLIC JWK with auth.ruck.io for the client external/maint. The private key must
-// only ever exist as the Worker secret: never commit it or paste it into a chat.
+// A private key must only ever exist as the Worker secret: never commit it or paste it into a chat.
 import { createHash, generateKeyPairSync } from 'node:crypto';
 
 const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
@@ -18,5 +17,5 @@ const kid = createHash('sha256')
 process.stdout.write(
 	JSON.stringify({ ...privateKey.export({ format: 'jwk' }), kid, alg: 'ES256', use: 'sig' }) + '\n'
 );
-console.error('Public JWK (safe to share; register it with auth.ruck.io):');
+console.error('Public JWK (safe to share):');
 console.error(JSON.stringify({ ...pub, kid, alg: 'ES256', use: 'sig' }));

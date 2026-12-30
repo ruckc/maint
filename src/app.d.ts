@@ -20,6 +20,10 @@ declare module 'cloudflare:workers' {
 		OIDC_ISSUER: string;
 		OIDC_CLIENT_ID: string;
 		OIDC_PRIVATE_KEY?: string;
+		/** Contact for push services (a URL or mailto:), sent with every push. */
+		VAPID_SUBJECT: string;
+		/** ES256 private key (JWK) that identifies this server to push services. */
+		VAPID_PRIVATE_KEY?: string;
 		GEMINI_API_KEY?: string;
 		SESSION_SECRET?: string;
 		SYNC_SECRET?: string;

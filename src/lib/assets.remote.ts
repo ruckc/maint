@@ -20,6 +20,7 @@ import {
 } from '#lib/server/sync.ts';
 import { storeFile } from '#lib/server/files.ts';
 import { researchSchedule, type Extracted } from '#lib/server/gemini.ts';
+import { sendPush, watchers } from '#lib/server/push.ts';
 
 /** Everything that changes a thing: its details, parts, metrics, schedules, service log and documents. */
 type Metric = {
@@ -99,7 +100,9 @@ export const updateAsset = form(
 			purchase_price_cents: d.purchase_price,
 			warranty_expires: d.warranty_expires,
 			// A changed expiry date deserves a fresh reminder.
-			...(d.warranty_expires !== asset.warranty_expires ? { warranty_task_id: null } : {})
+			...(d.warranty_expires !== asset.warranty_expires
+				? { warranty_task_id: null, warranty_pushed: 0 }
+				: {})
 		});
 		return { saved: true };
 	}
@@ -214,6 +217,15 @@ export const addReading = form(
 				asset.id,
 				`${asset.name}: ${metric.name} is ${low ? 'low' : 'high'} (${value} ${metric.unit})`,
 				`Expected ${metric.alert_min ?? '…'} to ${metric.alert_max ?? '…'} ${metric.unit}.`
+			);
+			await sendPush(
+				(await watchers(asset.id)).filter((u) => u !== user.id),
+				{
+					title: `${asset.name}: ${metric.name} is ${low ? 'low' : 'high'}`,
+					body: `${value} ${metric.unit}, expected ${metric.alert_min ?? '…'} to ${metric.alert_max ?? '…'}.`,
+					url: `/a/${asset.id}/metrics`,
+					tag: `metric-${metric.id}`
+				}
 			);
 			return { alert: `${metric.name} is outside its expected range.`, warning };
 		}
@@ -515,6 +527,12 @@ export const research = form(v.object({ aid: id }), async (d) => {
 			});
 		}
 		await update('research_runs', runId, { status: 'done', summary: result.summary });
+		await sendPush([user.id], {
+			title: `${asset.name}: schedule research is ready`,
+			body: `${result.items.length} suggested job${result.items.length === 1 ? '' : 's'} to review.`,
+			url: `/a/${asset.id}/schedules`,
+			tag: `research-${asset.id}`
+		});
 	} catch (e) {
 		console.error('research failed', e);
 		failure = e instanceof Error ? e.message : 'Research failed';

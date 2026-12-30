@@ -57,18 +57,21 @@ jobs:
           cache: npm
       - run: npm ci
         if: steps.creds.outputs.ready == 'true'
-      # The key Maint authenticates to auth.ruck.io with. Created once on the runner and stored
-      # only as a Worker secret; later deploys reuse it. Delete the secret to rotate.
-      - name: Ensure the sign-in key exists
+      # Signing keys: OIDC_PRIVATE_KEY authenticates Maint to auth.ruck.io, VAPID_PRIVATE_KEY to push
+      # services. Each is created once on the runner and stored only as a Worker secret; later
+      # deploys reuse it. Delete a secret to rotate it.
+      - name: Ensure the signing keys exist
         if: steps.creds.outputs.ready == 'true'
         run: |
           secrets=$(npx wrangler secret list --name maint --format json)
-          if grep -q '"OIDC_PRIVATE_KEY"' <<< "$secrets"; then
-            echo "OIDC_PRIVATE_KEY already exists; reusing it."
-          else
-            node scripts/oidc-keygen.mjs 2> public.txt | npx wrangler secret put OIDC_PRIVATE_KEY --name maint
-            cat public.txt
-          fi
+          for name in OIDC_PRIVATE_KEY VAPID_PRIVATE_KEY; do
+            if grep -q "\"$name\"" <<< "$secrets"; then
+              echo "$name already exists; reusing it."
+            else
+              node scripts/keygen.mjs 2> public.txt | npx wrangler secret put "$name" --name maint
+              echo "Created $name."; cat public.txt
+            fi
+          done
       # GitHub is the source of the Gemini key: when the production environment has a
       # GEMINI_API_KEY secret it is copied to the Worker; without one the Worker's value is kept.
       - name: Set the Gemini key

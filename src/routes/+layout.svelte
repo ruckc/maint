@@ -31,7 +31,7 @@
 						description: data.user.email,
 						avatar: { name: data.user.name, src: data.user.picture ?? undefined }
 					},
-					{ label: 'Settings', icon: 'settings', href: '/settings' },
+					{ label: 'Settings', icon: 'cog', href: '/settings' },
 					{ divider: true },
 					{ label: 'Sign out', icon: 'sign-out', onselect: () => signOut?.requestSubmit() }
 				]}
