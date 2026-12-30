@@ -35,7 +35,7 @@ const dev = spawn('npx', ['vite', 'dev', '--port', String(APP), '--strictPort'],
 let log = '';
 dev.stdout.on('data', (d) => (log += d));
 dev.stderr.on('data', (d) => (log += d));
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 let failed = false;
 let page;
 try {

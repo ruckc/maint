@@ -171,7 +171,11 @@ export function startMock(port, clientPublicJwk) {
 								usage_interval: 5000,
 								usage_unit: 'mi',
 								confidence: 'high',
-								sources: [{ url: 'https://example.com/manual', title: 'Owner manual' }]
+								sources: [
+									{ url: 'https://example.com/manual', title: 'Owner manual' },
+									// Real answers often cite the same page twice.
+									{ url: 'https://example.com/manual', title: 'Owner manual, page 2' }
+								]
 							},
 							{
 								title: 'Replace cabin air filter',

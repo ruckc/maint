@@ -78,6 +78,9 @@ const httpUrl = (v: unknown) => {
 	}
 };
 
+/** Answers often cite one page several times; a source is listed once. */
+const unique = (sources: Source[]) => [...new Map(sources.map((s) => [s.url, s])).values()];
+
 /** Model output and web content are untrusted: every field is type-checked, bounded and URL-filtered here. */
 export function parseProposals(
 	raw: unknown,
@@ -105,7 +108,7 @@ export function parseProposals(
 					usage_interval,
 					usage_unit: usage_interval ? str(i.usage_unit, 20) || null : null,
 					confidence: i.confidence === 'high' || i.confidence === 'medium' ? i.confidence : 'low',
-					sources: own.length ? own : grounding.slice(0, 3)
+					sources: unique(own.length ? own : grounding).slice(0, 5)
 				}
 			];
 		});

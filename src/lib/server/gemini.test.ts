@@ -11,6 +11,17 @@ describe('extractJson', () => {
 });
 
 describe('parseProposals', () => {
+	it('lists a page cited twice once', () => {
+		const item = { title: 'Change oil', interval_months: 6 };
+		const twice = [
+			{ url: 'https://example.com/m', title: 'Manual' },
+			{ url: 'https://example.com/m', title: 'Manual, page 2' }
+		];
+		expect(
+			parseProposals({ items: [{ ...item, sources: twice }] }, []).items[0].sources
+		).toHaveLength(1);
+		expect(parseProposals({ items: [item] }, twice).items[0].sources).toHaveLength(1);
+	});
 	it('keeps valid items and drops unusable or unsafe data', () => {
 		const { items } = parseProposals(
 			{

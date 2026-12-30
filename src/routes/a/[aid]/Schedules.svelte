@@ -127,7 +127,7 @@
 								{#if p.sources.length}
 									<Cluster gap={2}>
 										<span class="muted">Sources:</span>
-										{#each p.sources as s (s.url)}<a
+										{#each p.sources as s, i (i)}<a
 												href={s.url}
 												target="_blank"
 												rel="noopener noreferrer nofollow"
@@ -231,7 +231,7 @@
 								<div style="white-space: pre-wrap">{s.instructions}</div>
 								{#if s.sources.length}
 									<Cluster gap={2}>
-										<span class="muted">Sources:</span>{#each s.sources as src (src.url)}<a
+										<span class="muted">Sources:</span>{#each s.sources as src, i (i)}<a
 												href={src.url}
 												target="_blank"
 												rel="noopener noreferrer nofollow"
