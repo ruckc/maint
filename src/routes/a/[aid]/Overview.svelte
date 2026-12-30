@@ -17,6 +17,7 @@
 	import { ASSET_KINDS, day, kindLabel, money } from '#lib/kinds.ts';
 	import { act, field } from '#lib/act.ts';
 	import { addPart, archiveAsset, deletePart, updateAsset } from '#lib/assets.remote.ts';
+	import { shareAsset, unshareAsset } from '#lib/households.remote.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -30,6 +31,13 @@
 			: null
 	);
 	let kind = $state<string | null>(null);
+	let parentId = $state<string | null | undefined>(undefined);
+	let shareRole = $state('viewer');
+	const roles = [
+		{ value: 'owner', label: 'Owner', description: 'Also manages who it is shared with' },
+		{ value: 'editor', label: 'Editor', description: 'Changes it, its schedules and records' },
+		{ value: 'viewer', label: 'Viewer', description: 'Read only' }
+	];
 </script>
 
 <Stack gap={6}>
@@ -81,6 +89,19 @@
 							value={kind ?? a.kind}
 							onchange={(v) => (kind = v)}
 						/>
+						{#if data.canEdit}
+							<input type="hidden" name={field(updateAsset, 'moved')} value="1" />
+							<Select
+								name={field(updateAsset, 'parent_id')}
+								label="Inside"
+								options={[
+									...(data.canMoveTop || !a.parent_id ? [{ value: '', label: 'Top level' }] : []),
+									...data.moveTargets.map((t) => ({ value: t.id, label: t.name }))
+								]}
+								value={parentId === undefined ? (a.parent_id ?? '') : (parentId ?? '')}
+								onchange={(v) => (parentId = v)}
+							/>
+						{/if}
 						<Input
 							name={field(updateAsset, 'location')}
 							label="Location"
@@ -197,6 +218,94 @@
 			{/if}
 		</Stack>
 	</section>
+
+	{#if data.isOwner}
+		<section>
+			<Heading level={2} size="xl">Sharing</Heading>
+			<Stack gap={2}>
+				<p class="muted">
+					Everyone in {data.household.name} can already see this. Share it with someone else to give them
+					{a.name} and everything inside it, without the rest of the space.
+				</p>
+				{#each data.shares as m (m.user_id)}
+					<Card padding="sm">
+						<Cluster justify="between" align="center" gap={3}>
+							<div>
+								<strong>{m.name}</strong>
+								<div class="muted">{m.email} · {m.role}</div>
+							</div>
+							<form {...unshareAsset.for(m.user_id).enhance(act())}>
+								<input
+									type="hidden"
+									name={field(unshareAsset.for(m.user_id), 'aid')}
+									value={a.id}
+								/>
+								<input
+									type="hidden"
+									name={field(unshareAsset.for(m.user_id), 'user_id')}
+									value={m.user_id}
+								/>
+								<Button
+									type="submit"
+									size="sm"
+									variant="minimal"
+									intent="danger"
+									icon="trash"
+									tooltip="Stop sharing with {m.name}"
+									aria-label="Stop sharing with {m.name}"
+								/>
+							</form>
+						</Cluster>
+					</Card>
+				{/each}
+				{#each data.shareInvites as i (i.email)}
+					<Card padding="sm">
+						<Cluster justify="between" align="center" gap={3}>
+							<div>
+								<strong>{i.email}</strong>
+								<div class="muted">Invited as {i.role}; gets access when they sign in</div>
+							</div>
+							<form {...unshareAsset.for(i.email).enhance(act())}>
+								<input type="hidden" name={field(unshareAsset.for(i.email), 'aid')} value={a.id} />
+								<input
+									type="hidden"
+									name={field(unshareAsset.for(i.email), 'email')}
+									value={i.email}
+								/>
+								<Button
+									type="submit"
+									size="sm"
+									variant="minimal"
+									intent="danger"
+									icon="trash"
+									tooltip="Cancel invitation"
+									aria-label="Cancel invitation for {i.email}"
+								/>
+							</form>
+						</Cluster>
+					</Card>
+				{/each}
+				<form {...shareAsset.enhance(act())} class="row">
+					<input type="hidden" name={field(shareAsset, 'aid')} value={a.id} />
+					<Input
+						name={field(shareAsset, 'email')}
+						type="email"
+						label="Share with (email address)"
+						required
+					/>
+					<Select
+						name={field(shareAsset, 'role')}
+						label="Role"
+						options={roles}
+						bind:value={shareRole}
+					/>
+					<div class="fixed">
+						<Button type="submit" variant="outlined" icon="share">Share</Button>
+					</div>
+				</form>
+			</Stack>
+		</section>
+	{/if}
 
 	{#if data.canEdit}
 		<form {...archiveAsset.enhance(act())}>

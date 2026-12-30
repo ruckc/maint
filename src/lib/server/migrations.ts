@@ -91,5 +91,21 @@ export const migrations: { id: string; sql: string[] }[] = [
 			`alter table schedules add column notified_state text`,
 			`alter table assets add column warranty_pushed integer not null default 0`
 		]
+	},
+	{
+		// Sharing at any level: a thing can have its own members, who also get everything inside it.
+		id: '0004_asset_sharing',
+		sql: [
+			`create table asset_members (
+				asset_id text not null references assets(id) on delete cascade,
+				user_id text not null references users(id) on delete cascade,
+				role text not null check (role in ('owner','editor','viewer')),
+				primary key (asset_id, user_id))`,
+			`create index asset_members_user on asset_members(user_id)`,
+			`create table asset_invites (
+				asset_id text not null references assets(id) on delete cascade,
+				email text not null, role text not null, created_at text not null,
+				primary key (asset_id, email))`
+		]
 	}
 ];

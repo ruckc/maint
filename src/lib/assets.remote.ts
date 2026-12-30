@@ -4,7 +4,7 @@ import { invalid, redirect } from '@sveltejs/kit';
 import { form, getRequestEvent } from '$app/server';
 import { parseRRule } from '@ruckc/truss-ui/rrule';
 import { requireUser } from '#lib/server/auth.ts';
-import { asset as loadAsset } from '#lib/server/access.ts';
+import { asset as loadAsset, people } from '#lib/server/access.ts';
 import { all, first, insert, newId, now, run, update } from '#lib/server/db.ts';
 import { cents, date, files, flag, id, number, oneOf, optionalId, text } from '#lib/server/form.ts';
 import { DOC_KIND_VALUES, KIND_VALUES } from '#lib/kinds.ts';
@@ -43,11 +43,9 @@ async function ctx(aid: string) {
 const owned = <T>(table: string, rowId: string | null, assetId: string) =>
 	rowId ? first<T>(`select * from ${table} where id = ? and asset_id = ?`, rowId, assetId) : null;
 
-const member = async (householdId: string, userId: string | null) =>
-	userId &&
-	(await first(`select 1 from members where household_id = ? and user_id = ?`, householdId, userId))
-		? userId
-		: null;
+/** A job can be assigned to anyone who has access to the thing. */
+const member = async (assetId: string, userId: string | null) =>
+	userId && (await people(assetId)).some((p) => p.id === userId) ? userId : null;
 
 const latestValue = async (metricId: string | null) =>
 	metricId
@@ -82,13 +80,39 @@ export const updateAsset = form(
 		notes: text(4000),
 		purchase_date: date,
 		purchase_price: cents,
-		warranty_expires: date
+		warranty_expires: date,
+		moved: flag,
+		parent_id: optionalId
 	}),
 	async (d) => {
-		const { asset } = await ctx(d.aid);
+		const { asset, user } = await ctx(d.aid);
 		if (!d.name) invalid('Give it a name');
+		// Moving: the destination must be in the same space, editable, and not the thing itself or inside it.
+		let parent = asset.parent_id;
+		if (d.moved && d.parent_id !== asset.parent_id) {
+			if (d.parent_id) {
+				const to = await loadAsset(user.id, d.parent_id, 'editor');
+				const inside = await first(
+					`with recursive down(id) as (select ?1 union select x.id from assets x join down on x.parent_id = down.id)
+					 select 1 from down where id = ?2`,
+					asset.id,
+					d.parent_id
+				);
+				if (to.asset.household_id !== asset.household_id || inside)
+					invalid('It cannot be moved there');
+			} else if (
+				!(await first(
+					`select 1 from members where household_id = ? and user_id = ? and role in ('owner','editor')`,
+					asset.household_id,
+					user.id
+				))
+			)
+				invalid('Only an editor of the space can move this to the top level');
+			parent = d.parent_id;
+		}
 		await update('assets', asset.id, {
 			name: d.name,
+			parent_id: parent,
 			kind: d.kind,
 			make: d.make,
 			model: d.model,
@@ -121,7 +145,7 @@ export const archiveAsset = form(v.object({ aid: id, archived: flag }), async (d
 		)) {
 			await trySync(() => reconcile(s.id, clients, origin));
 		}
-		redirect(303, `/h/${asset.household_id}`);
+		redirect(303, `/s/${asset.household_id}`);
 	}
 });
 
@@ -257,7 +281,7 @@ export const addSchedule = form(
 		priority: number
 	}),
 	async (d) => {
-		const { asset, household, user, origin } = await ctx(d.aid);
+		const { asset, user, origin } = await ctx(d.aid);
 		if (!d.title) invalid('Name the job');
 		const rrule = d.use_rrule ? d.rrule : null;
 		if (rrule) {
@@ -286,7 +310,7 @@ export const addSchedule = form(
 			last_done_value: metric && every ? base : null,
 			next_due_at: rrule ? nextOccurrence(rrule, new Date()) : null,
 			next_due_value: metric && every && base != null ? base + every : null,
-			assignee_id: await member(household.id, d.assignee_id ?? user.id),
+			assignee_id: await member(asset.id, d.assignee_id ?? user.id),
 			priority: Math.min(3, Math.max(0, d.priority ?? 2)),
 			created_at: now()
 		});
@@ -302,7 +326,7 @@ export const updateSchedule = form(
 		assignee_id: optionalId
 	}),
 	async (d) => {
-		const { asset, household, origin } = await ctx(d.aid);
+		const { asset, origin } = await ctx(d.aid);
 		const s = await owned<Schedule>('schedules', d.id, asset.id);
 		if (!s) invalid('Unknown schedule');
 		const clients = new Clients(origin);
@@ -314,7 +338,7 @@ export const updateSchedule = form(
 		if (d.op === 'pause' || d.op === 'resume')
 			await update('schedules', s.id, { active: d.op === 'resume' ? 1 : 0 });
 		if (d.op === 'assign')
-			await update('schedules', s.id, { assignee_id: await member(household.id, d.assignee_id) });
+			await update('schedules', s.id, { assignee_id: await member(asset.id, d.assignee_id) });
 		const warning = await trySync(async () => {
 			await reconcile(s.id, clients, origin);
 			await pushDetails(s.id, clients, origin);
@@ -616,7 +640,7 @@ export const decideProposal = form(
 			last_done_value: metricId ? latest : null,
 			next_due_at: rrule ? intervalAfterStart(rrule) : null,
 			next_due_value: metricId && latest != null ? latest + every! : null,
-			assignee_id: await member(household.id, d.assignee_id ?? user.id),
+			assignee_id: await member(asset.id, d.assignee_id ?? user.id),
 			priority: 2,
 			sources: p.sources,
 			created_at: now()

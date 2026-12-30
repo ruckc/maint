@@ -2,7 +2,7 @@
 
 One place to track the upkeep of everything you own: homes and what is inside them, vehicles, yard equipment, tools.
 
-- **Households** group things and the people who share them (owner, editor, viewer). Things nest: a furnace inside a home.
+- **Spaces** hold things and the people who share them (owner, editor, viewer). Things nest to any depth: a building, its floors, their rooms, the equipment in each. Any thing can also be shared on its own, which covers everything inside it. (In the database a space is the `households` table.)
 - **Research agent** (Gemini with Google Search grounding) finds the maintenance schedule for a thing's exact make, model and year and
   proposes jobs with sources. Nothing is scheduled until you accept it.
 - **Schedules** repeat on a calendar (an RFC 5545 `DTSTART` + `RRULE`), by usage (every 5,000 mi, every 50 h), or both, whichever
@@ -12,7 +12,7 @@ One place to track the upkeep of everything you own: homes and what is inside th
 - **Metrics**: any measurable value per thing (odometer, hours, pressure, pH), charted over time, with optional out-of-range alerts.
 - **Paper trail**: photos, receipts, invoices, manuals and warranty cards in R2. Gemini can read a receipt, invoice, data plate or
   gauge and prefill the form; you confirm before anything is saved.
-- **Costs and warranties**: parts and labour per service, totals per thing and household, purchase details, warranty reminders, and a
+- **Costs and warranties**: parts and labour per service, totals per thing and space, purchase details, warranty reminders, and a
   parts and consumables list.
 - **PWA**: installable, with camera capture from the file picker. It needs a connection (there is an offline notice, no offline data).
 

@@ -31,20 +31,20 @@
 		</section>
 
 		<section>
-			<Heading level={2} size="xl">Households</Heading>
+			<Heading level={2} size="xl">Spaces</Heading>
 			{#if data.households.length}
 				<Grid min="220px" gap={3}>
 					{#each data.households as h (h.id)}
-						<Card href="/h/{h.id}">
+						<Card href="/s/{h.id}">
 							<strong>{h.name}</strong>
-							<div class="muted">{h.role}</div>
+							<div class="muted">{h.role ?? 'shared with you'}</div>
 						</Card>
 					{/each}
 				</Grid>
 			{:else}
 				<EmptyState
-					title="Create your first household"
-					description="A household groups the things you maintain and the people who share them: your home, a rental, a parent's house."
+					title="Create your first space"
+					description="A space holds the things you maintain and the people who share them: your home, a rental, a workshop, a fleet. Inside it, things nest to any depth."
 				/>
 			{/if}
 		</section>
@@ -52,13 +52,13 @@
 		<form {...createHousehold.enhance(act())} class="row">
 			<Input
 				name={field(createHousehold, 'name')}
-				label="New household"
+				label="New space"
 				placeholder="Home"
 				required
 				maxlength={80}
 			/>
 			<input type="hidden" name={field(createHousehold, 'timezone')} value={timezone} />
-			<div class="fixed"><Button type="submit">Create household</Button></div>
+			<div class="fixed"><Button type="submit">Create space</Button></div>
 		</form>
 	</Stack>
 {/if}

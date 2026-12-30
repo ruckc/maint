@@ -1,6 +1,8 @@
 export const ASSET_KINDS = [
 	{ value: 'home', label: 'Home or building' },
+	{ value: 'floor', label: 'Floor or level' },
 	{ value: 'area', label: 'Room or area' },
+	{ value: 'group', label: 'Group or fleet' },
 	{ value: 'system', label: 'Home system (HVAC, plumbing, electrical)' },
 	{ value: 'appliance', label: 'Appliance' },
 	{ value: 'vehicle', label: 'Vehicle' },

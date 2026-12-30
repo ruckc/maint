@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import {
 		Button,
 		Card,
@@ -32,7 +33,11 @@
 	);
 	const dueByAsset = $derived(Map.groupBy(attention, (d) => d.asset_id));
 	let kind = $state<string>('appliance');
-	let parent = $state<string | null>(null);
+	// Things can be added inside anything the person may edit, and at the top level by editors of the space.
+	const parents = $derived(active.filter((a) => a.role !== 'viewer'));
+	let parent = $state<string | null>(
+		untrack(() => (data.canEdit ? null : (parents[0]?.id ?? null)))
+	);
 </script>
 
 {#snippet node(a: A, depth: number)}
@@ -70,9 +75,11 @@
 					</Button>
 				</form>
 			{/if}
-			<Button href="/h/{data.household.id}/settings" variant="outlined" size="sm">
-				Members and settings
-			</Button>
+			{#if data.isMember}
+				<Button href="/s/{data.household.id}/settings" variant="outlined" size="sm" icon="users">
+					Members and settings
+				</Button>
+			{/if}
 		</Cluster>
 	</Cluster>
 	{#if synced}
@@ -104,7 +111,7 @@
 		{:else}
 			<EmptyState
 				title="Nothing here yet"
-				description="Add a home, a vehicle, a mower, a water heater: anything that needs upkeep. Things can be nested, such as a furnace inside a home."
+				description="Add a home, a vehicle, a mower, a water heater: anything that needs upkeep. Things nest to any depth: a building, its floors, their rooms, and the equipment in each."
 			/>
 		{/if}
 	</section>
@@ -123,7 +130,7 @@
 		</details>
 	{/if}
 
-	{#if data.canEdit}
+	{#if data.canEdit || parents.length}
 		<section>
 			<Heading level={2} size="xl">Add a thing</Heading>
 			<form {...createAsset.enhance(act())}>
@@ -145,11 +152,11 @@
 						/>
 						<Select
 							name={field(createAsset, 'parent_id')}
-							label="Inside (optional)"
+							label="Inside"
 							placeholder="Top level"
 							options={[
-								{ value: '', label: 'Top level' },
-								...active.map((a) => ({ value: a.id, label: a.name }))
+								...(data.canEdit ? [{ value: '', label: 'Top level' }] : []),
+								...parents.map((a) => ({ value: a.id, label: a.name }))
 							]}
 							bind:value={parent}
 						/>

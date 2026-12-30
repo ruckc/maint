@@ -23,7 +23,7 @@
 
 <Stack gap={4}>
 	<Cluster gap={2} align="center">
-		<Button href="/h/{data.household.id}" variant="minimal" icon="arrow-left" size="sm">
+		<Button href="/s/{data.household.id}" variant="minimal" icon="arrow-left" size="sm">
 			{data.household.name}
 		</Button>
 		{#if data.parent}<span class="muted">/</span><Button

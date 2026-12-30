@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { dev } from '$app/env';
 import { all, run } from './db';
+import { people } from './access';
 import { encrypt, publicKeyOf, vapidAuthorization } from './webpush';
 
 /** Push notifications to the devices people enabled them on. Never throws: a push is best effort. */
@@ -81,11 +82,5 @@ export async function sendPush(userIds: (string | null | undefined)[], message: 
 	}
 }
 
-/** Everyone who can see a thing: the members of its household. */
-export const watchers = async (assetId: string) =>
-	(
-		await all<{ user_id: string }>(
-			`select m.user_id from members m join assets a on a.household_id = m.household_id where a.id = ?`,
-			assetId
-		)
-	).map((m) => m.user_id);
+/** Everyone who can see a thing. */
+export const watchers = async (assetId: string) => (await people(assetId)).map((p) => p.id);

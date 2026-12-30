@@ -26,7 +26,7 @@
 
 <Stack gap={6}>
 	<Cluster gap={3} align="center">
-		<Button href="/h/{data.household.id}" variant="minimal" icon="arrow-left" size="sm">
+		<Button href="/s/{data.household.id}" variant="minimal" icon="arrow-left" size="sm">
 			{data.household.name}
 		</Button>
 	</Cluster>
@@ -37,7 +37,7 @@
 			<input type="hidden" name={field(renameHousehold, 'hid')} value={hid} />
 			<Input
 				name={field(renameHousehold, 'name')}
-				label="Household name"
+				label="Space name"
 				value={data.household.name}
 				required
 				maxlength={80}

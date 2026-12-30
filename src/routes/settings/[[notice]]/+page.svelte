@@ -60,21 +60,24 @@
 	</Card>
 	<Card>
 		<Stack gap={3}>
-			<Heading level={2} size="xl">Households</Heading>
+			<Heading level={2} size="xl">Spaces</Heading>
 			{#each data.households as h (h.id)}
-				<div><a href="/h/{h.id}">{h.name}</a> <span class="muted">· {h.role}</span></div>
+				<div>
+					<a href="/s/{h.id}">{h.name}</a>
+					<span class="muted">· {h.role ?? 'shared with you'}</span>
+				</div>
 			{/each}
 			<form {...createHousehold.enhance(act())} class="row">
 				<Input
 					name={field(createHousehold, 'name')}
-					label="New household"
+					label="New space"
 					placeholder="Rental"
 					required
 					maxlength={80}
 				/>
 				<input type="hidden" name={field(createHousehold, 'timezone')} value={timezone} />
 				<div class="fixed">
-					<Button type="submit" variant="outlined" icon="plus">Create household</Button>
+					<Button type="submit" variant="outlined" icon="plus">Create space</Button>
 				</div>
 			</form>
 		</Stack>

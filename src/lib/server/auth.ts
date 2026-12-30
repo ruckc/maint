@@ -251,6 +251,13 @@ export async function upsertUser(p: {
 		);
 	}
 	if (invites.length) await run(`delete from invites where email = ?`, email);
+	// Things that were shared with this email address before the person had an account.
+	await run(
+		`insert or ignore into asset_members (asset_id, user_id, role) select asset_id, ?, role from asset_invites where email = ?`,
+		user.id,
+		email
+	);
+	await run(`delete from asset_invites where email = ?`, email);
 	return user.id;
 }
 

@@ -5,7 +5,7 @@ import { all } from '#lib/server/db.ts';
 
 export const load = (async ({ params, locals, url }) => {
 	const user = requireUser(locals, url);
-	const h = await household(user.id, params.hid);
+	const h = await household(user.id, params.sid);
 	const members = await all<{ user_id: string; name: string; email: string; role: string }>(
 		`select m.user_id, u.name, u.email, m.role from members m join users u on u.id = m.user_id where m.household_id = ? order by u.name`,
 		h.id

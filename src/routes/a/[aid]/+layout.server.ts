@@ -1,7 +1,14 @@
 import type { LayoutServerLoad } from './$types';
 import { env } from 'cloudflare:workers';
 import { requireUser } from '#lib/server/auth.ts';
-import { asset as loadAsset, canEdit } from '#lib/server/access.ts';
+import {
+	asset as loadAsset,
+	canEdit,
+	isOwner,
+	people,
+	visibleAssets,
+	type Role
+} from '#lib/server/access.ts';
 import { all, first } from '#lib/server/db.ts';
 import { dueState } from '#lib/due.ts';
 import type { Schedule } from '#lib/server/sync.ts';
@@ -48,10 +55,7 @@ export const load = (async ({ params, locals, url }) => {
 			`select id, name, kind from assets where parent_id = ? and archived = 0 order by name`,
 			asset.id
 		),
-		all<{ id: string; name: string }>(
-			`select u.id, u.name from members m join users u on u.id = m.user_id where m.household_id = ? order by u.name`,
-			household.id
-		),
+		people(asset.id),
 		all<Metric>(
 			`select id, name, unit, kind, alert_min, alert_max from metrics where asset_id = ? order by created_at`,
 			asset.id
@@ -127,8 +131,46 @@ export const load = (async ({ params, locals, url }) => {
 	const latest = (metricId: string | null) =>
 		readings.find((r) => r.metric_id === metricId)?.value ?? null;
 	const at = new Date();
+	// Who this thing itself is shared with, and where it could be moved to.
+	const spaceRole =
+		(
+			await first<{ role: Role }>(
+				`select role from members where household_id = ? and user_id = ?`,
+				household.id,
+				user.id
+			)
+		)?.role ?? null;
+	const owner = isOwner(household.role);
+	const [shares, shareInvites, others] = await Promise.all([
+		owner
+			? all<{ user_id: string; name: string; email: string; role: string }>(
+					`select am.user_id, u.name, u.email, am.role from asset_members am join users u on u.id = am.user_id where am.asset_id = ? order by u.name`,
+					asset.id
+				)
+			: [],
+		owner
+			? all<{ email: string; role: string }>(
+					`select email, role from asset_invites where asset_id = ? order by email`,
+					asset.id
+				)
+			: [],
+		canEdit(household.role) ? visibleAssets(user.id, household.id, spaceRole) : []
+	]);
+	const inside = new Set([asset.id]);
+	for (let grew = true; grew;) {
+		grew = false;
+		for (const o of others)
+			if (o.parent_id && inside.has(o.parent_id) && !inside.has(o.id)) grew = !!inside.add(o.id);
+	}
 	return {
 		title: asset.name,
+		shares,
+		shareInvites,
+		isOwner: owner,
+		canMoveTop: canEdit(spaceRole),
+		moveTargets: others
+			.filter((o) => !inside.has(o.id) && !o.archived && o.role !== 'viewer')
+			.map((o) => ({ id: o.id, name: o.name })),
 		asset,
 		household,
 		parent,

@@ -76,17 +76,17 @@ try {
 		console.log('ok', name);
 	};
 
-	await step('sign in and create a household', async () => {
+	await step('sign in and create a space', async () => {
 		await go(base + '/');
 		// The real OpenID Connect flow, against the mock identity provider.
 		await page.getByRole('link', { name: 'Sign in' }).click();
-		await page.getByLabel('New household').waitFor();
+		await page.getByLabel('New space').waitFor();
 		await hydrated();
 		assert.equal(mock.calls.token.client_id, 'maint');
 		assert.ok(mock.calls.token.client_assertion, 'authenticated with private_key_jwt');
-		await page.getByLabel('New household').fill('Home');
-		await post(page.getByRole('button', { name: 'Create household' }));
-		await page.waitForURL(/\/h\//);
+		await page.getByLabel('New space').fill('Home');
+		await post(page.getByRole('button', { name: 'Create space' }));
+		await page.waitForURL(/\/s\//);
 		await hydrated();
 	});
 
@@ -95,9 +95,9 @@ try {
 		await page.getByRole('link', { name: 'Connect Ruck Tasks' }).click();
 		await page.waitForURL(/\/settings/);
 		await page.getByText('Connected', { exact: true }).waitFor();
-		// With one household, the start page opens it.
+		// With one space, the start page opens it.
 		await go(base + '/');
-		await page.waitForURL(/\/h\//);
+		await page.waitForURL(/\/s\//);
 		await hydrated();
 	});
 
@@ -255,7 +255,7 @@ try {
 		}
 	);
 
-	await step('other users cannot see the household, asset or files', async () => {
+	await step('other users cannot see the space, asset or files', async () => {
 		const other = await browser.newContext();
 		const p2 = await other.newPage();
 		await p2.goto(base + '/auth/dev/mallory@example.com');
@@ -268,8 +268,36 @@ try {
 		const anon = await browser.newContext();
 		const r = await anon.request.get(base + fileHref, { maxRedirects: 0 });
 		assert.equal(r.status(), 303);
-		await other.close();
 		await anon.close();
+
+		// Sharing one thing gives access to it (and what is inside it), not to the rest of the space.
+		const spaceUrl =
+			base +
+			new URL(await page.getByRole('link', { name: 'Home' }).first().getAttribute('href'), base)
+				.pathname;
+		await go(spaceUrl);
+		await page.getByLabel('Name').fill('Mower');
+		await post(page.getByRole('button', { name: 'Add', exact: true }));
+		await page.waitForURL(/\/a\//);
+		const mowerUrl = page.url().replace(/(\/a\/[^/?]+).*/, '$1');
+		await go(assetUrl);
+		await page.getByLabel('Share with (email address)').fill('mallory@example.com');
+		await post(page.getByRole('button', { name: 'Share', exact: true }));
+		await page.getByText('mallory@example.com · viewer').waitFor();
+		assert.equal((await p2.goto(assetUrl)).status(), 200);
+		assert.equal((await p2.request.get(base + fileHref)).status(), 200);
+		assert.equal((await p2.goto(mowerUrl)).status(), 404);
+		await p2.goto(spaceUrl);
+		await p2.getByText('Honda CR-V').first().waitFor();
+		assert.equal(await p2.getByText('Mower').count(), 0, 'only the shared thing is listed');
+		assert.equal(
+			await p2.getByRole('button', { name: 'Add', exact: true }).count(),
+			0,
+			'a viewer cannot add'
+		);
+		await post(page.getByRole('button', { name: 'Stop sharing with mallory' }));
+		assert.equal((await p2.goto(assetUrl)).status(), 404);
+		await other.close();
 	});
 
 	await step('sign-in refuses an unverified email and a replayed callback', async () => {
@@ -293,7 +321,7 @@ try {
 
 	await step('dashboard', async () => {
 		await go(base + '/');
-		await page.waitForURL(/\/h\//);
+		await page.waitForURL(/\/s\//);
 		await page.getByRole('heading', { name: 'Needs attention' }).waitFor();
 		await shot('dashboard');
 		// Settings and sign-out live in the account menu.
