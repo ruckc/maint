@@ -15,6 +15,8 @@
 		Textarea
 	} from '@ruckc/truss-ui';
 	import { ASSET_KINDS, day, kindLabel, money } from '#lib/kinds.ts';
+	import { act, field } from '#lib/act.ts';
+	import { addPart, archiveAsset, deletePart, updateAsset } from '#lib/assets.remote.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -60,20 +62,27 @@
 
 	<section>
 		<Heading level={2} size="xl">Details</Heading>
-		<form method="POST" action="?/update">
+		<form {...updateAsset.enhance(act({ keep: true }))}>
+			<input type="hidden" name={field(updateAsset, 'aid')} value={data.asset.id} />
 			<fieldset disabled={!data.canEdit} style="border: 0; padding: 0; margin: 0; min-width: 0;">
 				<Stack gap={3}>
 					<div class="row">
-						<Input name="name" label="Name" value={a.name} required maxlength={120} />
+						<Input
+							name={field(updateAsset, 'name')}
+							label="Name"
+							value={a.name}
+							required
+							maxlength={120}
+						/>
 						<Select
-							name="kind"
+							name={field(updateAsset, 'kind')}
 							label="Type"
 							options={[...ASSET_KINDS]}
 							value={kind ?? a.kind}
 							onchange={(v) => (kind = v)}
 						/>
 						<Input
-							name="location"
+							name={field(updateAsset, 'location')}
 							label="Location"
 							value={a.location}
 							maxlength={120}
@@ -81,31 +90,49 @@
 						/>
 					</div>
 					<div class="row">
-						<Input name="make" label="Make" value={a.make} maxlength={80} />
-						<Input name="model" label="Model" value={a.model} maxlength={80} />
-						<Input name="serial" label="Serial or VIN" value={a.serial} maxlength={80} mono />
-						<NumberInput name="year" label="Year" value={a.year} min={1800} max={2100} allowEmpty />
+						<Input name={field(updateAsset, 'make')} label="Make" value={a.make} maxlength={80} />
+						<Input
+							name={field(updateAsset, 'model')}
+							label="Model"
+							value={a.model}
+							maxlength={80}
+						/>
+						<Input
+							name={field(updateAsset, 'serial')}
+							label="Serial or VIN"
+							value={a.serial}
+							maxlength={80}
+							mono
+						/>
+						<NumberInput
+							name={field(updateAsset, 'year')}
+							label="Year"
+							value={a.year}
+							min={1800}
+							max={2100}
+							allowEmpty
+						/>
 					</div>
 					<div class="row">
 						<DatePicker
-							name="purchase_date"
+							name={field(updateAsset, 'purchase_date')}
 							label="Purchased"
 							value={a.purchase_date ?? undefined}
 						/>
 						<CurrencyInput
-							name="purchase_price"
+							name={field(updateAsset, 'purchase_price')}
 							label="Purchase price"
 							currency="USD"
 							value={a.purchase_price_cents != null ? a.purchase_price_cents / 100 : null}
 						/>
 						<DatePicker
-							name="warranty_expires"
+							name={field(updateAsset, 'warranty_expires')}
 							label="Warranty expires"
 							value={a.warranty_expires ?? undefined}
 						/>
 					</div>
 					<Textarea
-						name="notes"
+						name={field(updateAsset, 'notes')}
 						label="Notes"
 						value={a.notes}
 						autosize
@@ -131,8 +158,13 @@
 							</div>
 						</div>
 						{#if data.canEdit}
-							<form method="POST" action="?/deletePart">
-								<input type="hidden" name="id" value={p.id} />
+							<form {...deletePart.for(p.id).enhance(act())}>
+								<input
+									type="hidden"
+									name={field(deletePart.for(p.id), 'aid')}
+									value={data.asset.id}
+								/>
+								<input type="hidden" name={field(deletePart.for(p.id), 'id')} value={p.id} />
 								<Button type="submit" size="sm" variant="minimal" intent="danger">Remove</Button>
 							</form>
 						{/if}
@@ -144,10 +176,22 @@
 				</p>
 			{/each}
 			{#if data.canEdit}
-				<form method="POST" action="?/addPart" class="row">
-					<Input name="name" label="Part" placeholder="Air filter" required maxlength={120} />
-					<Input name="part_number" label="Part number" maxlength={80} mono />
-					<Input name="spec" label="Size or spec" placeholder="16x25x1 MERV 11" maxlength={200} />
+				<form {...addPart.enhance(act())} class="row">
+					<input type="hidden" name={field(addPart, 'aid')} value={data.asset.id} />
+					<Input
+						name={field(addPart, 'name')}
+						label="Part"
+						placeholder="Air filter"
+						required
+						maxlength={120}
+					/>
+					<Input name={field(addPart, 'part_number')} label="Part number" maxlength={80} mono />
+					<Input
+						name={field(addPart, 'spec')}
+						label="Size or spec"
+						placeholder="16x25x1 MERV 11"
+						maxlength={200}
+					/>
 					<div class="fixed"><Button type="submit" variant="outlined">Add part</Button></div>
 				</form>
 			{/if}
@@ -155,8 +199,9 @@
 	</section>
 
 	{#if data.canEdit}
-		<form method="POST" action="?/archive">
-			<input type="hidden" name="archived" value={a.archived ? '0' : '1'} />
+		<form {...archiveAsset.enhance(act())}>
+			<input type="hidden" name={field(archiveAsset, 'aid')} value={data.asset.id} />
+			<input type="hidden" name={field(archiveAsset, 'archived')} value={a.archived ? '' : '1'} />
 			<Button type="submit" variant="outlined" intent={a.archived ? 'neutral' : 'danger'}>
 				{a.archived ? 'Restore from archive' : 'Archive (sold, replaced or gone)'}
 			</Button>

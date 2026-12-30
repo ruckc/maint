@@ -75,7 +75,7 @@ function taskFor(s: Ctx, origin: string): TaskInput {
 			? `Due at ${fmt(s.next_due_value)} ${s.unit ?? ''}`.trim() +
 				(s.latest != null ? ` (now ${fmt(s.latest)})` : '')
 			: null,
-		`Log it in Maint: ${origin}/a/${s.asset_id}?tab=schedules`
+		`Log it in Maint: ${origin}/a/${s.asset_id}/schedules`
 	].filter(Boolean);
 	return {
 		title: `${s.asset_name}: ${s.title}`.slice(0, 300),
@@ -277,7 +277,7 @@ export async function alertTask(
 	await client
 		?.create({
 			title,
-			notes: `${notes}\n\n${origin}/a/${assetId}?tab=metrics`,
+			notes: `${notes}\n\n${origin}/a/${assetId}/metrics`,
 			project: PROJECT,
 			priority: 1,
 			due_at: now()

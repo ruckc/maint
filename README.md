@@ -39,7 +39,7 @@ cp .dev.vars.example .dev.vars   # set SESSION_SECRET at least
 npm run dev
 ```
 
-Local D1 and R2 are simulated. Sign in at `/auth/dev?email=you@example.com` (dev server only; the route
+Local D1 and R2 are simulated. Sign in at `/auth/dev/you@example.com` (dev server only; the route
 does not exist in a build).
 
 ```sh

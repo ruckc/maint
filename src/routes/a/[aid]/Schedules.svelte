@@ -16,12 +16,15 @@
 	} from '@ruckc/truss-ui';
 	import { describeRRule } from '@ruckc/truss-ui/rrule';
 	import { onMount, untrack } from 'svelte';
-	import { page } from '$app/state';
 	import { day, num } from '#lib/kinds.ts';
 	import { monthlyRule } from '#lib/due.ts';
+	import { act, field } from '#lib/act.ts';
+	import { addSchedule, decideProposal, research, updateSchedule } from '#lib/assets.remote.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
+	// Bumped after a successful add, to remount inputs that keep their own state.
+	let n = $state(0);
 	const intent = {
 		overdue: 'danger',
 		'due-soon': 'warning',
@@ -46,17 +49,11 @@
 		}
 	};
 
-	let researching = $state(false);
+	const researching = $derived(!!research.pending);
 	let researchForm = $state<HTMLFormElement>();
-	// A newly added thing arrives with ?research=1: look up its schedule without being asked.
+	// A thing that has never been researched gets its schedule looked up without being asked.
 	onMount(() => {
-		if (
-			page.url.searchParams.has('research') &&
-			data.canEdit &&
-			data.aiConfigured &&
-			!data.research
-		)
-			researchForm?.requestSubmit();
+		if (data.canEdit && data.aiConfigured && !data.research) researchForm?.requestSubmit();
 	});
 	let useRrule = $state(true);
 	// Starts as "monthly from today" so the form is valid before the repeat is customised.
@@ -73,12 +70,8 @@
 		<Cluster justify="between" align="center">
 			<Heading level={2} size="xl">Research agent</Heading>
 			{#if data.canEdit}
-				<form
-					bind:this={researchForm}
-					method="POST"
-					action="?/research&tab=schedules"
-					onsubmit={() => (researching = true)}
-				>
+				<form bind:this={researchForm} {...research.enhance(act({ keep: true }))}>
+					<input type="hidden" name={field(research, 'aid')} value={data.asset.id} />
 					<Button
 						type="submit"
 						loading={researching}
@@ -114,8 +107,13 @@
 				</p>
 				{#each data.proposals as p (p.id)}
 					<Card>
-						<form method="POST" action="?/decideProposal&tab=schedules">
-							<input type="hidden" name="id" value={p.id} />
+						<form {...decideProposal.for(p.id).enhance(act({ keep: true }))}>
+							<input
+								type="hidden"
+								name={field(decideProposal.for(p.id), 'aid')}
+								value={data.asset.id}
+							/>
+							<input type="hidden" name={field(decideProposal.for(p.id), 'id')} value={p.id} />
 							<Stack gap={3}>
 								<Cluster justify="between" align="center" gap={2}>
 									<strong>{p.title}</strong>
@@ -137,10 +135,14 @@
 									</Cluster>
 								{/if}
 								{#if data.canEdit}
-									<input type="hidden" name="title" value={p.title} />
+									<input
+										type="hidden"
+										name={field(decideProposal.for(p.id), 'title')}
+										value={p.title}
+									/>
 									<div class="row">
 										<NumberInput
-											name="interval_months"
+											name={field(decideProposal.for(p.id), 'interval_months')}
 											label="Every (months)"
 											value={p.interval_months}
 											min={1}
@@ -148,7 +150,7 @@
 											allowEmpty
 										/>
 										<NumberInput
-											name="usage_interval"
+											name={field(decideProposal.for(p.id), 'usage_interval')}
 											label="Or every (usage)"
 											value={p.usage_interval}
 											min={0}
@@ -156,22 +158,33 @@
 											allowEmpty
 										/>
 										<Input
-											name="usage_unit"
+											name={field(decideProposal.for(p.id), 'usage_unit')}
 											label="Usage unit"
 											value={p.usage_unit ?? ''}
 											maxlength={20}
 											placeholder="mi, h"
 										/>
 										<Select
-											name="assignee_id"
+											name={field(decideProposal.for(p.id), 'assignee_id')}
 											label="Assign to"
 											options={members}
 											value={data.me}
 										/>
 									</div>
 									<Cluster gap={2}>
-										<Button type="submit" name="op" value="accept">Accept and schedule</Button>
-										<Button type="submit" name="op" value="reject" variant="minimal">
+										<Button
+											type="submit"
+											name={field(decideProposal.for(p.id), 'op')}
+											value="accept"
+										>
+											Accept and schedule
+										</Button>
+										<Button
+											type="submit"
+											name={field(decideProposal.for(p.id), 'op')}
+											value="reject"
+											variant="minimal"
+										>
 											Dismiss
 										</Button>
 									</Cluster>
@@ -244,26 +257,37 @@
 						{/if}
 						{#if data.canEdit}
 							<Cluster gap={2} align="end">
-								{#if s.active}<Button href="?tab=service&schedule={s.id}" size="sm">
+								{#if s.active}<Button href="/a/{data.asset.id}/service/schedule/{s.id}" size="sm">
 										Log as done
 									</Button>{/if}
-								<form method="POST" action="?/updateSchedule&tab=schedules">
-									<input type="hidden" name="id" value={s.id} />
+								<form {...updateSchedule.for(s.id).enhance(act({ keep: true }))}>
+									<input
+										type="hidden"
+										name={field(updateSchedule.for(s.id), 'aid')}
+										value={data.asset.id}
+									/>
+									<input type="hidden" name={field(updateSchedule.for(s.id), 'id')} value={s.id} />
 									<Cluster gap={2} align="end">
 										<Select
-											name="assignee_id"
+											name={field(updateSchedule.for(s.id), 'assignee_id')}
 											ariaLabel="Assignee for {s.title}"
 											size="sm"
 											placeholder="Unassigned"
 											options={members}
 											value={s.assignee_id}
 										/>
-										<Button type="submit" name="op" value="assign" size="sm" variant="outlined">
+										<Button
+											type="submit"
+											name={field(updateSchedule.for(s.id), 'op')}
+											value="assign"
+											size="sm"
+											variant="outlined"
+										>
 											Assign
 										</Button>
 										<Button
 											type="submit"
-											name="op"
+											name={field(updateSchedule.for(s.id), 'op')}
 											value={s.active ? 'pause' : 'resume'}
 											size="sm"
 											variant="minimal"
@@ -272,7 +296,7 @@
 										</Button>
 										<Button
 											type="submit"
-											name="op"
+											name={field(updateSchedule.for(s.id), 'op')}
 											value="delete"
 											size="sm"
 											variant="minimal"
@@ -295,107 +319,114 @@
 	{#if data.canEdit}
 		<section>
 			<Heading level={2} size="xl">Add a schedule</Heading>
-			<form method="POST" action="?/addSchedule&tab=schedules">
-				<Stack gap={3}>
-					<div class="row">
-						<Input
-							name="title"
-							label="Job"
-							placeholder="Replace furnace filter"
-							required
-							maxlength={120}
-						/>
-						<Select
-							name="assignee_id"
-							label="Assign to"
-							options={members}
-							value={assignee ?? data.me}
-							onchange={(v) => (assignee = v)}
-						/>
-						<Select
-							name="priority"
-							label="Priority"
-							bind:value={priority}
-							options={[
-								{ value: 0, label: 'Urgent' },
-								{ value: 1, label: 'High' },
-								{ value: 2, label: 'Normal' },
-								{ value: 3, label: 'Someday' }
-							]}
-						/>
-					</div>
-					<Textarea
-						name="instructions"
-						label="Instructions"
-						autosize
-						minRows={2}
-						maxlength={4000}
-					/>
-					<Checkbox
-						name="use_rrule"
-						value="1"
-						bind:checked={useRrule}
-						label="Repeats on a calendar"
-					/>
-					{#if useRrule}
-						<RRuleInput
-							name="rrule"
-							label="Calendar schedule"
-							bind:value={rrule}
-							timeZone={data.household.timezone}
-							presets={['daily', 'weekly', 'monthly', 'yearly']}
-							previewCount={3}
-						/>
-						<Select
-							name="anchor"
-							label="After it is done, the next one is due"
-							bind:value={anchor}
-							options={[
-								{
-									value: 'completion',
-									label: 'A full interval later',
-									description: 'Oil change: 6 months after the last one'
-								},
-								{
-									value: 'calendar',
-									label: 'On the next calendar date',
-									description: 'Winterize every October, whenever it was last done'
-								}
-							]}
-						/>
-					{/if}
-					{#if counters.length}
+			{#key n}<form {...addSchedule.enhance(act({ done: () => n++ }))}>
+					<input type="hidden" name={field(addSchedule, 'aid')} value={data.asset.id} />
+					<Stack gap={3}>
 						<div class="row">
-							<Select
-								name="metric_id"
-								label="Also by usage of (optional)"
-								placeholder="No usage interval"
-								options={[
-									{ value: '', label: 'No usage interval' },
-									...counters.map((m) => ({ value: m.id, label: `${m.name} (${m.unit})` }))
-								]}
-								value={metricId ?? ''}
-								onchange={(v) => (metricId = v || null)}
+							<Input
+								name={field(addSchedule, 'title')}
+								label="Job"
+								placeholder="Replace furnace filter"
+								required
+								maxlength={120}
 							/>
-							{#if metricId}
-								<NumberInput name="every_value" label="Every" min={0} step="any" allowEmpty />
-								<NumberInput
-									name="last_done_value"
-									label="Last done at (optional)"
-									step="any"
-									allowEmpty
-								/>
-							{/if}
+							<Select
+								name={field(addSchedule, 'assignee_id')}
+								label="Assign to"
+								options={members}
+								value={assignee ?? data.me}
+								onchange={(v) => (assignee = v)}
+							/>
+							<Select
+								name={field(addSchedule, 'priority')}
+								label="Priority"
+								bind:value={priority}
+								options={[
+									{ value: 0, label: 'Urgent' },
+									{ value: 1, label: 'High' },
+									{ value: 2, label: 'Normal' },
+									{ value: 3, label: 'Someday' }
+								]}
+							/>
 						</div>
-					{:else}
-						<p class="muted">
-							To schedule by usage (every 5,000 mi, every 50 h), first add a counter on the Metrics
-							tab.
-						</p>
-					{/if}
-					<div><Button type="submit">Add schedule</Button></div>
-				</Stack>
-			</form>
+						<Textarea
+							name={field(addSchedule, 'instructions')}
+							label="Instructions"
+							autosize
+							minRows={2}
+							maxlength={4000}
+						/>
+						<Checkbox
+							name={field(addSchedule, 'use_rrule')}
+							value="1"
+							bind:checked={useRrule}
+							label="Repeats on a calendar"
+						/>
+						{#if useRrule}
+							<RRuleInput
+								name={field(addSchedule, 'rrule')}
+								label="Calendar schedule"
+								bind:value={rrule}
+								timeZone={data.household.timezone}
+								presets={['daily', 'weekly', 'monthly', 'yearly']}
+								previewCount={3}
+							/>
+							<Select
+								name={field(addSchedule, 'anchor')}
+								label="After it is done, the next one is due"
+								bind:value={anchor}
+								options={[
+									{
+										value: 'completion',
+										label: 'A full interval later',
+										description: 'Oil change: 6 months after the last one'
+									},
+									{
+										value: 'calendar',
+										label: 'On the next calendar date',
+										description: 'Winterize every October, whenever it was last done'
+									}
+								]}
+							/>
+						{/if}
+						{#if counters.length}
+							<div class="row">
+								<Select
+									name={field(addSchedule, 'metric_id')}
+									label="Also by usage of (optional)"
+									placeholder="No usage interval"
+									options={[
+										{ value: '', label: 'No usage interval' },
+										...counters.map((m) => ({ value: m.id, label: `${m.name} (${m.unit})` }))
+									]}
+									value={metricId ?? ''}
+									onchange={(v) => (metricId = v || null)}
+								/>
+								{#if metricId}
+									<NumberInput
+										name={field(addSchedule, 'every_value')}
+										label="Every"
+										min={0}
+										step="any"
+										allowEmpty
+									/>
+									<NumberInput
+										name={field(addSchedule, 'last_done_value')}
+										label="Last done at (optional)"
+										step="any"
+										allowEmpty
+									/>
+								{/if}
+							</div>
+						{:else}
+							<p class="muted">
+								To schedule by usage (every 5,000 mi, every 50 h), first add a counter on the
+								Metrics tab.
+							</p>
+						{/if}
+						<div><Button type="submit">Add schedule</Button></div>
+					</Stack>
+				</form>{/key}
 		</section>
 	{/if}
 </Stack>

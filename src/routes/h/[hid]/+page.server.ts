@@ -1,13 +1,8 @@
-import type { PageServerLoad, Actions } from './$types';
-import { env } from 'cloudflare:workers';
-import { redirect } from '@sveltejs/kit';
+import type { PageServerLoad } from './$types';
 import { requireUser } from '#lib/server/auth.ts';
 import { household, canEdit } from '#lib/server/access.ts';
-import { all, first, insert, newId, now } from '#lib/server/db.ts';
-import { invalid, number, oneOf, text } from '#lib/server/form.ts';
-import { KIND_VALUES } from '#lib/kinds.ts';
+import { all, first } from '#lib/server/db.ts';
 import { dueItems } from '#lib/server/queries.ts';
-import { syncAll } from '#lib/server/sync.ts';
 
 export const load = (async ({ params, locals, url }) => {
 	const user = requireUser(locals, url);
@@ -41,40 +36,3 @@ export const load = (async ({ params, locals, url }) => {
 		canEdit: canEdit(h.role)
 	};
 }) satisfies PageServerLoad;
-
-export const actions = {
-	createAsset: async ({ request, params, locals }) => {
-		const user = requireUser(locals);
-		const h = await household(user.id, params.hid, 'editor');
-		const fd = await request.formData();
-		const name = text(fd, 'name', 120);
-		if (!name) return invalid('Give it a name');
-		const parent = text(fd, 'parent_id');
-		if (
-			parent &&
-			!(await first(`select 1 from assets where id = ? and household_id = ?`, parent, h.id))
-		)
-			return invalid('Unknown parent');
-		const id = newId();
-		await insert('assets', {
-			id,
-			household_id: h.id,
-			parent_id: parent,
-			kind: oneOf(fd, 'kind', KIND_VALUES, 'other'),
-			name,
-			make: text(fd, 'make', 80),
-			model: text(fd, 'model', 80),
-			year: number(fd, 'year'),
-			created_by: user.id,
-			created_at: now()
-		});
-		// With the research agent available, go straight to looking up the maintenance schedule.
-		redirect(303, env.GEMINI_API_KEY ? `/a/${id}?tab=schedules&research=1` : `/a/${id}`);
-	},
-	sync: async ({ params, locals, url }) => {
-		const user = requireUser(locals);
-		const h = await household(user.id, params.hid, 'editor');
-		const result = await syncAll(url.origin, h.id);
-		return { synced: result };
-	}
-} satisfies Actions;

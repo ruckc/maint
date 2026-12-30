@@ -20,7 +20,7 @@
 
 <Stack gap={2}>
 	{#each items as i (i.id)}
-		<Card href="/a/{i.asset_id}?tab=schedules" padding="sm">
+		<Card href="/a/{i.asset_id}/schedules" padding="sm">
 			<Cluster justify="between" align="center" gap={3}>
 				<div>
 					<strong>{i.title}</strong>

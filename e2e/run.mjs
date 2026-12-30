@@ -62,10 +62,13 @@ try {
 		await page.goto(url);
 		await hydrated();
 	};
-	// Forms post natively, so every submit is a full page load that must hydrate before the next interaction.
+	// Forms are remote functions: a submit is a request to /_app/remote, after which the page's data is refreshed.
 	const post = async (button) => {
-		await Promise.all([page.waitForEvent('load'), button.click()]);
-		await hydrated();
+		await Promise.all([
+			page.waitForResponse((r) => r.url().includes('/_app/remote/'), { timeout: 120_000 }),
+			button.click()
+		]);
+		await page.waitForLoadState('networkidle');
 	};
 	const step = async (name, fn) => {
 		await fn();
@@ -91,9 +94,8 @@ try {
 		await page.getByRole('link', { name: 'Connect Ruck Tasks' }).click();
 		await page.waitForURL(/\/settings/);
 		await page.getByText('Connected', { exact: true }).waitFor();
-		await page.goBack();
+		// With one household, the start page opens it.
 		await go(base + '/');
-		await page.getByRole('link', { name: /Home/ }).first().click();
 		await page.waitForURL(/\/h\//);
 		await hydrated();
 	});
@@ -113,13 +115,13 @@ try {
 	await step('tabs switch sections', async () => {
 		await hydrated();
 		await page.getByRole('tab', { name: 'Metrics' }).click();
-		await page.waitForURL(/tab=metrics/);
+		await page.waitForURL(/\/metrics$/);
 		await page.getByRole('button', { name: 'Add metric' }).waitFor();
 	});
-	const assetUrl = page.url().split('?')[0];
+	const assetUrl = page.url().replace(/(\/a\/[^/?]+).*/, '$1');
 
 	await step('add an odometer and a reading', async () => {
-		await go(assetUrl + '?tab=metrics');
+		await go(assetUrl + '/metrics');
 		await page.getByLabel('Name').fill('Odometer');
 		await page.getByLabel('Unit').fill('mi');
 		await post(page.getByRole('button', { name: 'Add metric' }));
@@ -129,7 +131,7 @@ try {
 	});
 
 	await step('research proposes jobs; accepting one creates a schedule and a task', async () => {
-		await go(assetUrl + '?tab=schedules');
+		await go(assetUrl + '/schedules');
 		await page.getByText('Change engine oil and filter').waitFor();
 		assert.equal(mock.tasks.size, 0, 'nothing is created before approval');
 		await shot('proposals');
@@ -145,14 +147,14 @@ try {
 	});
 
 	await step('reaching the mileage flags the task as due now', async () => {
-		await go(assetUrl + '?tab=metrics');
+		await go(assetUrl + '/metrics');
 		await page.getByLabel('New reading (mi)').fill('45100');
 		await post(page.getByRole('button', { name: 'Log reading' }));
 		await page.getByText('45,100 mi').first().waitFor();
 		const t = mock.tasks.get('t1');
 		assert.equal(t.priority, 1);
 		assert.match(t.notes, /reached 45,100/);
-		await go(assetUrl + '?tab=schedules');
+		await go(assetUrl + '/schedules');
 		await page.getByText('Overdue').waitFor();
 	});
 
@@ -179,13 +181,13 @@ try {
 			);
 			assert.equal(mock.tasks.size, 2);
 			assert.match(mock.tasks.get('t2').notes, /Due at 50,100 mi/);
-			await go(assetUrl + '?tab=service');
+			await go(assetUrl + '/service');
 			await page.getByText('Completed in Ruck Tasks.').waitFor();
 		}
 	);
 
 	await step('upload an invoice, have it read, and log a service from it', async () => {
-		await go(assetUrl + '?tab=documents');
+		await go(assetUrl + '/documents');
 		await page.locator('input[type=file]').setInputFiles({
 			name: 'invoice.png',
 			mimeType: 'image/png',
@@ -198,7 +200,7 @@ try {
 		await page.getByText(/Acme Auto/).waitFor();
 		await shot('documents');
 		await page.getByRole('link', { name: 'Create service record' }).click();
-		await page.waitForURL(/from=/);
+		await page.waitForURL(/\/service\/from\//);
 		await hydrated();
 		await page.getByText(/Prefilled from invoice.png/).waitFor();
 		assert.equal(await page.getByLabel('What was done').inputValue(), 'Oil change');
@@ -214,20 +216,20 @@ try {
 	});
 
 	await step('logging a scheduled job in Maint closes its task and opens the next', async () => {
-		await go(assetUrl + '?tab=schedules');
+		await go(assetUrl + '/schedules');
 		await page.getByRole('link', { name: 'Log as done' }).click();
-		await page.waitForURL(/schedule=/);
+		await page.waitForURL(/\/service\/schedule\//);
 		await hydrated();
 		await page.getByLabel('Odometer (mi)').fill('50200');
 		await post(page.getByRole('button', { name: 'Save service record' }));
-		await page.waitForURL(/tab=service/);
+		await page.waitForURL(/\/service/);
 		assert.equal(mock.tasks.get('t2').status, 'done');
 		assert.equal(mock.tasks.size, 3);
 		assert.match(mock.tasks.get('t3').notes, /Due at 55,200 mi/);
 	});
 
 	await step('a manual calendar schedule uses the RRULE input', async () => {
-		await go(assetUrl + '?tab=schedules');
+		await go(assetUrl + '/schedules');
 		await page.getByLabel('Job').fill('Wash and wax');
 		await shot('schedules');
 		await post(page.getByRole('button', { name: 'Add schedule' }));
@@ -238,7 +240,7 @@ try {
 	await step(
 		'a 12-month suggestion becomes a yearly schedule, and Yearly is offered in the form',
 		async () => {
-			await go(assetUrl + '?tab=schedules');
+			await go(assetUrl + '/schedules');
 			await post(page.getByRole('button', { name: 'Accept and schedule' }).first());
 			await page
 				.getByText(/^Yearly on day/)
@@ -255,10 +257,10 @@ try {
 	await step('other users cannot see the household, asset or files', async () => {
 		const other = await browser.newContext();
 		const p2 = await other.newPage();
-		await p2.goto(base + '/auth/dev?email=mallory@example.com');
+		await p2.goto(base + '/auth/dev/mallory@example.com');
 		assert.equal((await p2.goto(assetUrl)).status(), 404);
 		const fileHref = await (async () => {
-			await go(assetUrl + '?tab=documents');
+			await go(assetUrl + '/documents');
 			return page.locator('a[href^="/files/"]').first().getAttribute('href');
 		})();
 		assert.equal((await p2.request.get(base + fileHref)).status(), 404);
@@ -281,15 +283,22 @@ try {
 		assert.equal((await p3.goto(base + '/auth/login')).status(), 200);
 		assert.equal((await p3.goto(callbacks.at(-1))).status(), 400, 'state and code are single use');
 		await p3.goto(base + '/');
-		await p3.getByRole('button', { name: 'Sign out' }).click();
+		await p3.waitForFunction(() => document.documentElement.dataset.hydrated === 'true');
+		await p3.getByRole('button', { name: 'Account' }).click();
+		await p3.getByRole('menuitem', { name: 'Sign out' }).click();
 		await p3.getByRole('link', { name: 'Sign in' }).waitFor();
 		await ctx2.close();
 	});
 
 	await step('dashboard', async () => {
 		await go(base + '/');
+		await page.waitForURL(/\/h\//);
 		await page.getByRole('heading', { name: 'Needs attention' }).waitFor();
 		await shot('dashboard');
+		// Settings and sign-out live in the account menu.
+		await page.getByRole('button', { name: 'Account' }).click();
+		await page.getByRole('menuitem', { name: 'Settings' }).click();
+		await page.waitForURL(/\/settings$/);
 		await go(assetUrl);
 		await shot('overview');
 	});

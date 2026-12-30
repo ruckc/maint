@@ -1,17 +1,16 @@
 <script lang="ts">
+	import { Button, Card, Cluster, Heading, Input, Select, Stack, Tag } from '@ruckc/truss-ui';
+	import { act, field } from '#lib/act.ts';
 	import {
-		Button,
-		Card,
-		Cluster,
-		Heading,
-		Input,
-		Select,
-		Stack,
-		Tag,
-		Callout
-	} from '@ruckc/truss-ui';
+		invite,
+		removeMember,
+		renameHousehold,
+		setRole,
+		uninvite
+	} from '#lib/households.remote.ts';
 
-	let { data, form } = $props();
+	let { data } = $props();
+	const hid = $derived(data.household.id);
 	const owner = $derived(data.household.role === 'owner');
 	const roles = [
 		{ value: 'owner', label: 'Owner', description: 'Manages members and everything else' },
@@ -32,12 +31,12 @@
 		</Button>
 	</Cluster>
 	<Heading level={1} size="3xl">Members and settings</Heading>
-	{#if form?.error}<Callout intent="danger" role="alert">{form.error}</Callout>{/if}
 
 	{#if owner}
-		<form method="POST" action="?/rename" class="row">
+		<form {...renameHousehold.enhance(act({ keep: true }))} class="row">
+			<input type="hidden" name={field(renameHousehold, 'hid')} value={hid} />
 			<Input
-				name="name"
+				name={field(renameHousehold, 'name')}
 				label="Household name"
 				value={data.household.name}
 				required
@@ -59,11 +58,16 @@
 						</div>
 						<Cluster gap={2} align="center">
 							{#if owner}
-								<form method="POST" action="?/setRole">
-									<input type="hidden" name="user_id" value={m.user_id} />
+								<form {...setRole.for(m.user_id).enhance(act({ keep: true }))}>
+									<input type="hidden" name={field(setRole.for(m.user_id), 'hid')} value={hid} />
+									<input
+										type="hidden"
+										name={field(setRole.for(m.user_id), 'user_id')}
+										value={m.user_id}
+									/>
 									<Cluster gap={2} align="center">
 										<Select
-											name="role"
+											name={field(setRole.for(m.user_id), 'role')}
 											ariaLabel="Role of {m.name}"
 											options={roles}
 											value={m.role}
@@ -76,8 +80,17 @@
 								<Tag>{m.role}</Tag>
 							{/if}
 							{#if owner || m.user_id === data.me}
-								<form method="POST" action="?/remove">
-									<input type="hidden" name="user_id" value={m.user_id} />
+								<form {...removeMember.for(m.user_id).enhance(act())}>
+									<input
+										type="hidden"
+										name={field(removeMember.for(m.user_id), 'hid')}
+										value={hid}
+									/>
+									<input
+										type="hidden"
+										name={field(removeMember.for(m.user_id), 'user_id')}
+										value={m.user_id}
+									/>
 									<Button type="submit" size="sm" variant="minimal" intent="danger">
 										{m.user_id === data.me ? 'Leave' : 'Remove'}
 									</Button>
@@ -97,8 +110,9 @@
 							</div>
 						</div>
 						{#if owner}
-							<form method="POST" action="?/uninvite">
-								<input type="hidden" name="email" value={i.email} />
+							<form {...uninvite.for(i.email).enhance(act())}>
+								<input type="hidden" name={field(uninvite.for(i.email), 'hid')} value={hid} />
+								<input type="hidden" name={field(uninvite.for(i.email), 'email')} value={i.email} />
 								<Button type="submit" size="sm" variant="minimal" intent="danger">
 									Cancel invite
 								</Button>
@@ -113,9 +127,10 @@
 	{#if owner}
 		<section>
 			<Heading level={2} size="xl">Invite someone</Heading>
-			<form method="POST" action="?/invite" class="row">
-				<Input name="email" type="email" label="Email address" required />
-				<Select name="role" label="Role" options={roles} bind:value={inviteRole} />
+			<form {...invite.enhance(act())} class="row">
+				<input type="hidden" name={field(invite, 'hid')} value={hid} />
+				<Input name={field(invite, 'email')} type="email" label="Email address" required />
+				<Select name={field(invite, 'role')} label="Role" options={roles} bind:value={inviteRole} />
 				<div class="fixed"><Button type="submit">Invite</Button></div>
 			</form>
 		</section>

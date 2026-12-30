@@ -1,22 +1,12 @@
 <script lang="ts">
-	import {
-		Button,
-		Callout,
-		Card,
-		EmptyState,
-		Grid,
-		Heading,
-		Input,
-		Stack,
-		Text
-	} from '@ruckc/truss-ui';
-	import { page } from '$app/state';
+	import { Button, Card, EmptyState, Grid, Heading, Input, Stack, Text } from '@ruckc/truss-ui';
+	import { act, field } from '#lib/act.ts';
+	import { createHousehold } from '#lib/households.remote.ts';
 	import DueList from '#lib/components/DueList.svelte';
 
-	let { data, form } = $props();
+	let { data } = $props();
 	const timezone =
 		typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC';
-	const next = $derived(page.url.searchParams.get('next'));
 </script>
 
 {#if !data.user}
@@ -27,24 +17,10 @@
 			schedules researched for you, tasks sent to Ruck Tasks, and a full paper trail of photos,
 			receipts and invoices.
 		</Text>
-		<Button
-			href={next ? `/auth/login?next=${encodeURIComponent(next)}` : '/auth/login'}
-			size="lg"
-			icon="sign-in"
-		>
-			Sign in
-		</Button>
+		<Button href="/auth/login" size="lg" icon="sign-in">Sign in</Button>
 	</Stack>
 {:else}
 	<Stack gap={6}>
-		{#if !data.tasksConnected}
-			<Callout intent="primary" title="Connect Ruck Tasks">
-				Maintenance that is assigned to you becomes a task in Ruck Tasks once you connect your
-				account.
-				{#snippet actions()}<Button href="/auth/tasks?next=/" size="sm">Connect</Button>{/snippet}
-			</Callout>
-		{/if}
-
 		<section>
 			<Heading level={2} size="xl">Needs attention</Heading>
 			{#if data.due.length}
@@ -73,16 +49,15 @@
 			{/if}
 		</section>
 
-		<form method="POST" action="?/createHousehold" class="row">
+		<form {...createHousehold.enhance(act())} class="row">
 			<Input
-				name="name"
+				name={field(createHousehold, 'name')}
 				label="New household"
 				placeholder="Home"
 				required
 				maxlength={80}
-				error={form?.error}
 			/>
-			<input type="hidden" name="timezone" value={timezone} />
+			<input type="hidden" name={field(createHousehold, 'timezone')} value={timezone} />
 			<div class="fixed"><Button type="submit">Create household</Button></div>
 		</form>
 	</Stack>

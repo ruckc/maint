@@ -4,9 +4,9 @@ import { error, redirect } from '@sveltejs/kit';
 import { startSession, upsertUser } from '#lib/server/auth.ts';
 
 /** Local development only: signs in as any email without the identity provider. Never available in a built Worker. */
-export const GET: RequestHandler = async ({ url, cookies }) => {
+export const GET: RequestHandler = async ({ params, cookies }) => {
 	if (!dev) error(404, 'Not found');
-	const email = url.searchParams.get('email') ?? 'dev@example.com';
+	const email = params.email ?? 'dev@example.com';
 	await startSession(
 		cookies,
 		await upsertUser({ sub: `dev:${email}`, email, name: email.split('@')[0] })

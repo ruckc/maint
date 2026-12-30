@@ -15,8 +15,11 @@
 	} from '@ruckc/truss-ui';
 	import { ASSET_KINDS, kindLabel, money } from '#lib/kinds.ts';
 	import DueList from '#lib/components/DueList.svelte';
+	import { act, field } from '#lib/act.ts';
+	import { createAsset, syncHousehold } from '#lib/households.remote.ts';
 
-	let { data, form } = $props();
+	let { data } = $props();
+	const synced = $derived(syncHousehold.result?.synced);
 	type A = (typeof data.assets)[number];
 	const active = $derived(data.assets.filter((a) => !a.archived));
 	const ids = $derived(new Set(active.map((a) => a.id)));
@@ -54,8 +57,17 @@
 		<Heading level={1} size="3xl">{data.household.name}</Heading>
 		<Cluster gap={2}>
 			{#if data.canEdit}
-				<form method="POST" action="?/sync">
-					<Button type="submit" variant="outlined" size="sm">Sync tasks</Button>
+				<form {...syncHousehold.enhance(act())}>
+					<input type="hidden" name={field(syncHousehold, 'hid')} value={data.household.id} />
+					<Button
+						type="submit"
+						variant="outlined"
+						size="sm"
+						icon="refresh"
+						loading={!!syncHousehold.pending}
+					>
+						Sync tasks
+					</Button>
 				</form>
 			{/if}
 			<Button href="/h/{data.household.id}/settings" variant="outlined" size="sm">
@@ -63,10 +75,10 @@
 			</Button>
 		</Cluster>
 	</Cluster>
-	{#if form?.synced}
+	{#if synced}
 		<Text class="muted">
-			Checked {form.synced.schedules} schedules{form.synced.failed
-				? `, ${form.synced.failed} could not be synced`
+			Checked {synced.schedules} schedules{synced.failed
+				? `, ${synced.failed} could not be synced`
 				: ''}.
 		</Text>
 	{/if}
@@ -114,20 +126,25 @@
 	{#if data.canEdit}
 		<section>
 			<Heading level={2} size="xl">Add a thing</Heading>
-			<form method="POST" action="?/createAsset">
+			<form {...createAsset.enhance(act())}>
+				<input type="hidden" name={field(createAsset, 'hid')} value={data.household.id} />
 				<Stack gap={3}>
 					<div class="row">
 						<Input
-							name="name"
+							name={field(createAsset, 'name')}
 							label="Name"
 							placeholder="Honda CR-V"
 							required
 							maxlength={120}
-							error={form?.error}
 						/>
-						<Select name="kind" label="Type" options={[...ASSET_KINDS]} bind:value={kind} />
 						<Select
-							name="parent_id"
+							name={field(createAsset, 'kind')}
+							label="Type"
+							options={[...ASSET_KINDS]}
+							bind:value={kind}
+						/>
+						<Select
+							name={field(createAsset, 'parent_id')}
 							label="Inside (optional)"
 							placeholder="Top level"
 							options={[
@@ -138,9 +155,15 @@
 						/>
 					</div>
 					<div class="row">
-						<Input name="make" label="Make" maxlength={80} />
-						<Input name="model" label="Model" maxlength={80} />
-						<NumberInput name="year" label="Year" min={1800} max={2100} allowEmpty />
+						<Input name={field(createAsset, 'make')} label="Make" maxlength={80} />
+						<Input name={field(createAsset, 'model')} label="Model" maxlength={80} />
+						<NumberInput
+							name={field(createAsset, 'year')}
+							label="Year"
+							min={1800}
+							max={2100}
+							allowEmpty
+						/>
 						<div class="fixed"><Button type="submit">Add</Button></div>
 					</div>
 				</Stack>

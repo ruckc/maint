@@ -284,7 +284,8 @@ export async function sessionUser(cookies: Cookies): Promise<User | null> {
 
 export function requireUser(locals: App.Locals, url?: URL): User {
 	if (!locals.user)
-		redirect(303, url ? `/?next=${encodeURIComponent(url.pathname + url.search)}` : '/');
+		// A deep link goes straight to sign-in and comes back to the same path afterwards.
+		redirect(303, url && url.pathname !== '/' ? `/auth/login${url.pathname}` : '/');
 	return locals.user;
 }
 
